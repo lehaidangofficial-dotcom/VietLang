@@ -1,0 +1,82 @@
+# Kiểm tra phần 4: luồng, kênh, khóa
+hàm tính(n)
+    đặt t = 0
+    lặp i từ 1 đến n làm
+        t += i
+    hết
+    trả t
+hết
+đặt ds = []
+lặp i từ 1 đến 4 làm
+    thêm(ds, luồng(tính, i * 10000))
+hết
+đặt kq = []
+lặp mỗi l trong ds làm
+    thêm(kq, chờ(l))
+hết
+in(kq)
+
+# kênh: nhà sản xuất / người tiêu dùng
+đặt k = kênh(2)
+hàm sản_xuất()
+    lặp i từ 1 đến 5 làm
+        gửi(k, i * i)
+    hết
+    đóng_kênh(k)
+hết
+luồng(sản_xuất)
+đặt tổng = 0
+khi đúng làm
+    đặt v = nhận(k)
+    nếu v == rỗng thì
+        thoát
+    hết
+    tổng += v
+hết
+in("tổng bình phương:", tổng)
+
+# khóa: 8 luồng cùng cộng vào một biến chung
+đặt đếm = 0
+đặt kh = khóa_luồng()
+hàm cộng_nhiều()
+    lặp i từ 1 đến 2000 làm
+        với_khóa(kh, hàm()
+            đếm += 1
+        hết)
+    hết
+hết
+đặt ls = []
+lặp i từ 1 đến 8 làm
+    thêm(ls, luồng(cộng_nhiều))
+hết
+lặp mỗi l trong ls làm
+    chờ(l)
+hết
+in("đếm =", đếm)
+
+# chạy song song khi ngủ: 5 luồng ngủ 0.3 giây chỉ mất ~0.3 giây
+đặt t0 = thời_gian()
+đặt ns = []
+lặp i từ 1 đến 5 làm
+    thêm(ns, luồng(ngủ, 0.3))
+hết
+lặp mỗi l trong ns làm
+    chờ(l)
+hết
+in("song song:", thời_gian() - t0 < 1)
+
+# lỗi trong luồng được báo lại khi chờ
+hàm hỏng()
+    trả 1 / 0
+hết
+thử
+    chờ(luồng(hỏng))
+bắt e
+    in("bắt được lỗi luồng")
+hết
+thử
+    nhận(kênh())
+bắt e
+    in(e)
+hết
+in(nhận(kênh(), 0.1))

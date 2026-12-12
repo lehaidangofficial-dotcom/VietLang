@@ -1,0 +1,35 @@
+# Ví dụ giao diện: máy tính cộng và đếm số lần bấm
+# Chạy: vietlang.exe vi_du\giao_dien.viet
+
+tạo cửa sổ "Máy tính VietLang" rộng 380
+tạo nhãn "Nhập hai số rồi bấm Cộng:" cỡ chữ 16
+tạo ô nhập "12" là ô_a
+tạo ô nhập "30" là ô_b
+tạo nút "Cộng" màu xanh chữ trắng viền xanh đậm dày 2
+tạo nút "Xóa" màu xám nhạt viền xám đậm bên cạnh
+tạo nhãn "Kết quả: ..." màu vàng viền cam cỡ chữ 18 cao 40 là kết_quả
+tạo nhãn "Đã bấm 0 lần" màu chữ xám đậm là đếm_lần
+
+đặt số_lần = 0
+
+khi bấm nút "Cộng" thì
+    thử
+        đặt tổng = số(ô_a.lấy_chữ()) + số(ô_b.lấy_chữ())
+        kết_quả.đặt_chữ("Kết quả: " + chuỗi(tổng))
+        kết_quả.đặt_màu("xanh lá nhạt")
+    bắt
+        kết_quả.đặt_chữ("Hãy nhập số hợp lệ!")
+        kết_quả.đặt_màu("đỏ")
+    hết
+    số_lần += 1
+    đếm_lần.đặt_chữ("Đã bấm " + chuỗi(số_lần) + " lần")
+hết
+
+khi bấm nút "Xóa" thì
+    ô_a.đặt_chữ("")
+    ô_b.đặt_chữ("")
+    kết_quả.đặt_chữ("Kết quả: ...")
+    kết_quả.đặt_màu("vàng")
+hết
+
+# Không cần gọi gì thêm: chạy hết chương trình thì cửa sổ tự hiện ra.

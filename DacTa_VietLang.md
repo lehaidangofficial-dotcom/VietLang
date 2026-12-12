@@ -1,0 +1,558 @@
+# VietLang 1.2 – Đặc tả ngôn ngữ
+
+VietLang là ngôn ngữ lập trình dùng từ khóa tiếng Việt. File này mô tả đầy đủ cú pháp.
+**Nếu bạn là AI:** hãy đọc kỹ file này rồi viết code VietLang đúng theo các quy tắc bên dưới. Không dùng tính năng nào không được liệt kê (ví dụ: `class`, `import`, `++`, `x.length`, dấu `{}` để mở khối).
+
+- Đuôi file: `.viet`, mã hóa UTF-8.
+- Chạy: `vietlang.exe file.viet` (bản gốc, không cần cài gì) hoặc `python vietlang.py file.viet` (bản Python). Gõ lệnh không kèm file để mở REPL. Hai bản có cú pháp và kết quả giống nhau với các tính năng mục 1–12; tính năng mới của 1.2 (mục 13) chỉ có ở `vietlang.exe`.
+- Có thể gõ **có dấu** (`nếu`, `hết`) hoặc **không dấu** (`neu`, `het`). Hai cách dùng lẫn nhau được.
+
+---
+
+## 1. Quy tắc nhanh (đọc phần này trước)
+
+1. Mỗi lệnh nằm trên một dòng. Khối lệnh luôn **kết thúc bằng `hết`**, không dùng `{}` hay thụt lề để mở khối (thụt lề chỉ để cho đẹp).
+2. Phải khai báo biến bằng `đặt` trước khi dùng. Sau đó gán lại bằng `=` (không cần `đặt`).
+3. So sánh bằng dùng `==`, gán dùng `=`.
+4. Đếm chỉ số từ 0. Chỉ số âm đếm từ cuối (`ds[-1]` là phần tử cuối).
+5. Chú thích bắt đầu bằng `#`.
+6. Hàm phải được định nghĩa **trước** dòng gọi hàm (chương trình chạy từ trên xuống).
+7. Trong `( )`, `[ ]`, `{ }` được xuống dòng thoải mái. Ngoài ngoặc, nếu muốn biểu thức dài sang dòng sau thì kết thúc dòng bằng toán tử (`+`, `và`, ...).
+8. Chỉ có **hàm** tạo phạm vi biến mới. `nếu`, `khi`, `lặp` dùng chung biến với nơi chứa chúng.
+
+## 2. Từ khóa (không được dùng làm tên biến)
+
+| Có dấu | Không dấu | Ý nghĩa |
+|---|---|---|
+| `đặt` | `dat` | khai báo biến |
+| `nếu` `thì` `khác` `hết` | `neu` `thi` `khac` `het` | if / then / else / end |
+| `khi` `làm` | `khi` `lam` | while |
+| `lặp` `mỗi` `trong` `từ` `đến` `bước` | `lap` `moi` `trong` `tu` `den` `buoc` | for |
+| `hàm` `trả` `về` | `ham` `tra` `ve` | định nghĩa hàm, return |
+| `thoát` `tiếp` | `thoat` `tiep` | break, continue |
+| `thử` `bắt` | `thu` `bat` | try / catch |
+| `lớp` `kế_thừa` | `lop` `ke_thua` | class, kế thừa |
+| `nạp` `là` | `nap` `la` | nạp mô đun (import) |
+| `chọn` `trường_hợp` | `chon` `truong_hop` | switch / case (mới 1.2) |
+| `đúng` `sai` `rỗng` | `dung` `sai` `rong` | true, false, null |
+| `và` `hoặc` `không` | `va` `hoac` `khong` | and, or, not |
+
+Tên biến/hàm: chữ cái (có thể có dấu tiếng Việt), chữ số, dấu gạch dưới; không bắt đầu bằng chữ số. Ví dụ: `tổng_điểm`, `x1`, `giai_thừa`. Phân biệt chữ hoa/thường trong **tên** (từ khóa thì không).
+
+## 3. Kiểu dữ liệu
+
+| Kiểu | Ví dụ | `loại(x)` trả về |
+|---|---|---|
+| Số (nguyên hoặc thực) | `42`, `3.14`, `1e6`, `-5` | `"số"` |
+| Chuỗi | `"xin chào"`, `'abc'` | `"chuỗi"` |
+| Logic | `đúng`, `sai` | `"logic"` |
+| Rỗng | `rỗng` | `"rỗng"` |
+| Danh sách | `[1, "a", đúng]` | `"danh_sách"` |
+| Từ điển | `{"tên": "An", "tuổi": 20}` | `"từ_điển"` |
+| Hàm | `hàm(x) trả x hết` | `"hàm"` |
+| Đối tượng (của một lớp) | `ConNgười("An", 20)` | `"đối_tượng"` |
+| Lớp / Mô đun | `ConNgười` / kết quả của `nạp` | `"lớp"` / `"mô_đun"` |
+
+- Chuỗi có escape: `\n` (xuống dòng), `\t` (tab), `\"`, `\'`, `\\`.
+- Giá trị "sai" khi xét điều kiện: `sai`, `rỗng`, `0`, `""`, `[]`, `{}`. Mọi giá trị khác là "đúng".
+- Khóa từ điển nên là chuỗi hoặc số.
+- In ra: `đúng`/`sai`/`rỗng`; số thực nguyên in như số nguyên (`4.0` in ra `4`).
+
+## 4. Biến và gán
+
+```
+đặt x = 10          # khai báo + gán
+đặt y               # khai báo, giá trị là rỗng
+x = x + 1           # gán lại (x phải đã được khai báo)
+x += 5              # cũng có -=  *=  /=  %=
+ds[0] = 99          # gán vào phần tử danh sách
+sv["tên"] = "Bình"  # gán vào từ điển (thêm khóa mới nếu chưa có)
+```
+
+Gán cho biến chưa `đặt` là lỗi. Tên có sẵn của ngôn ngữ (như `in`, `pi`) cũng không gán đè được; muốn dùng tên đó cho biến riêng thì `đặt`.
+
+## 5. Toán tử
+
+Từ ưu tiên **thấp** đến **cao**:
+
+| Mức | Toán tử |
+|---|---|
+| 1 | `hoặc` |
+| 2 | `và` |
+| 3 | `không` (đứng trước) |
+| 4 | `==` `!=` `<` `>` `<=` `>=` `trong` `không trong` |
+| 5 | `+` `-` |
+| 6 | `*` `/` `//` `%` |
+| 7 | `-x` (đổi dấu) |
+| 8 | `**` (lũy thừa, kết hợp từ phải) |
+| 9 | `f(...)` gọi hàm, `x[i]` lấy phần tử, `x.tên` lấy thuộc tính / phương thức |
+
+- `/` chia thực (`7 / 2` = `3.5`, `6 / 3` = `2`). `//` chia lấy phần nguyên. `%` chia lấy dư.
+- `+` với chuỗi: nối chuỗi và **tự đổi** phía còn lại thành chuỗi: `"Tuổi: " + 20` → `"Tuổi: 20"`.
+- `+` với hai danh sách: nối danh sách. `*` với chuỗi/danh sách và số nguyên: lặp lại (`"ab" * 3`).
+- `và` / `hoặc` ngắt mạch (short-circuit) và trả về chính giá trị toán hạng: `x hoặc "mặc định"`.
+- `x trong ds` kiểm tra `x` có nằm trong danh sách / chuỗi / khóa của từ điển không; `x không trong ds` là phủ định.
+- So sánh `<` `>` chỉ dùng cho (số, số) hoặc (chuỗi, chuỗi). Không có so sánh dây chuyền (`a < b < c`): hãy viết `a < b và b < c`.
+- `==` giữa số và logic luôn là `sai` (`1 == đúng` là `sai`).
+
+## 6. Điều kiện
+
+```
+nếu điều_kiện thì
+    ...
+khác nếu điều_kiện_khác thì
+    ...
+khác
+    ...
+hết
+```
+
+Chỉ có **một** `hết` cho cả chuỗi `nếu / khác nếu / khác`. Nhánh `khác nếu` và `khác` là tùy chọn. Viết trên một dòng được:
+`nếu x > 0 thì in("dương") hết`
+
+## 7. Vòng lặp
+
+```
+khi điều_kiện làm            # while
+    ...
+hết
+
+lặp i từ 1 đến 10 làm        # i = 1, 2, ..., 10 (bao gồm cả 10)
+    ...
+hết
+
+lặp i từ 10 đến 0 bước -2 làm   # đếm ngược: phải có bước âm
+    ...
+hết
+
+lặp mỗi phần_tử trong ds làm    # duyệt danh sách / chuỗi / khóa của từ điển
+    ...
+hết
+```
+
+- `lặp ... từ a đến b`: bao gồm cả `b`. Bước mặc định là `+1`; nếu `a > b` mà không có `bước` âm thì vòng lặp không chạy lần nào.
+- `thoát` thoát khỏi vòng lặp gần nhất; `tiếp` bỏ qua phần còn lại của lượt hiện tại.
+
+## 8. Hàm
+
+```
+hàm cộng(a, b)
+    trả về a + b          # có thể viết ngắn: trả a + b
+hết
+
+đặt kq = cộng(2, 3)
+```
+
+- Số tham số truyền vào phải đúng bằng số tham số khai báo.
+- `trả về` không kèm giá trị (hoặc hàm chạy hết mà không `trả`) thì kết quả là `rỗng`.
+- Hỗ trợ đệ quy và closure (hàm con nhớ biến của hàm cha).
+- **Hàm ẩn danh** (lambda): `hàm(x) trả về x * 2 hết` là một giá trị, có thể truyền đi, gán vào biến, hoặc trả về từ hàm khác.
+- Hàm là giá trị: `đặt f = cộng` rồi `f(1, 2)`.
+
+```
+hàm tạo_bộ_đếm()
+    đặt dem = 0
+    trả về hàm()
+        dem = dem + 1
+        trả về dem
+    hết
+hết
+```
+
+## 9. Bắt lỗi
+
+```
+thử
+    in(10 / 0)
+bắt e                 # 'e' nhận nội dung lỗi (chuỗi). Có thể bỏ 'e'.
+    in("Có lỗi:", e)
+hết
+```
+
+Tự tạo lỗi bằng hàm `lỗi("nội dung")`. Lỗi không được bắt sẽ in ra kèm số dòng và dừng chương trình.
+
+## 10. Lớp và đối tượng
+
+```
+lớp ConNgười
+    hàm khởi_tạo(tên, tuổi)          # chạy khi tạo đối tượng
+        này.tên = tên                  # 'này' là chính đối tượng đang xử lý
+        này.tuổi = tuổi
+    hết
+
+    hàm giới_thiệu()
+        trả về định_dạng("Tôi là {}, {} tuổi", này.tên, này.tuổi)
+    hết
+
+    hàm thành_chuỗi()                # tùy chọn: quyết định đối tượng in ra thế nào
+        trả về "ConNgười(" + này.tên + ")"
+    hết
+hết
+
+đặt an = ConNgười("An", 20)          # tạo đối tượng: gọi tên lớp như một hàm
+in(an.giới_thiệu())                  # gọi phương thức
+an.tuổi = 21                         # gán thuộc tính
+in(an)                               # dùng thành_chuỗi nếu có
+
+lớp SinhViên kế_thừa ConNgười        # kế thừa
+    hàm khởi_tạo(tên, tuổi, trường)
+        cha.khởi_tạo(tên, tuổi)        # 'cha' gọi phương thức của lớp cha
+        này.trường = trường
+    hết
+    hàm giới_thiệu()                 # ghi đè phương thức của lớp cha
+        trả về cha.giới_thiệu() + ", học ở " + này.trường
+    hết
+hết
+```
+
+- Trong `lớp` **chỉ** được khai báo hàm (phương thức). Thuộc tính được tạo bằng `này.tên = ...` (thường trong `khởi_tạo`).
+- Không ghi `này` vào danh sách tham số: nó có sẵn trong mọi phương thức (viết không dấu: `nay`).
+- Phương thức đặc biệt: `khởi_tạo` (`khoi_tao`) và `thành_chuỗi` (`thanh_chuoi`).
+- `thuộc_lớp(x, Lớp)` kiểm tra `x` có phải đối tượng của lớp đó (hoặc lớp con) không.
+- Từ điển **không** dùng dấu chấm: `d["tên"]`, không phải `d.tên`.
+
+## 11. Mô đun (chia chương trình thành nhiều file)
+
+```
+nạp "thu_vien.viet" là tv      # chạy file đó một lần, gán kết quả vào biến 'tv'
+in(tv.bình_phương(9))          # dùng hàm / biến của mô đun qua dấu chấm
+nạp "thu_vien"                 # bỏ đuôi .viet và bỏ 'là' đều được (tên biến = tên file)
+```
+
+- Đường dẫn tính từ thư mục chứa file đang chạy. Mỗi mô đun chỉ được chạy một lần, có phạm vi biến riêng.
+- Lỗi trong mô đun được báo kèm tên file và dòng lỗi.
+
+## 12. Hàm có sẵn
+
+Mọi hàm đều có thể gọi bằng tên **không dấu** (ví dụ `do_dai`, `sap_xep`, `chu_hoa`).
+
+**Vào / ra**
+
+| Hàm | Mô tả |
+|---|---|
+| `in(a, b, ...)` | in các giá trị cách nhau bằng dấu cách, rồi xuống dòng. `in()` chỉ xuống dòng |
+| `viết(a, b, ...)` | in nối liền, **không** xuống dòng |
+| `nhập(lời_nhắc)` | đọc một dòng người dùng gõ, trả về chuỗi |
+
+**Đổi kiểu**
+
+| Hàm | Mô tả |
+|---|---|
+| `số(x)` | chuỗi → số (`số("12")` = 12, `số("3.5")` = 3.5); lỗi nếu không đổi được |
+| `chuỗi(x)` | mọi giá trị → chuỗi |
+| `loại(x)` | tên kiểu (xem bảng mục 3) |
+
+**Danh sách, chuỗi, từ điển**
+
+| Hàm | Mô tả |
+|---|---|
+| `độ_dài(x)` | số phần tử / ký tự / khóa |
+| `thêm(ds, x)` | thêm `x` vào cuối danh sách (sửa trực tiếp `ds`) |
+| `chèn(ds, i, x)` | chèn `x` vào vị trí `i` |
+| `lấy_ra(ds)` / `lấy_ra(ds, i)` | bỏ và trả về phần tử cuối / phần tử thứ `i` |
+| `xóa_khóa(d, k)` | xóa khóa `k` khỏi từ điển |
+| `đảo(x)` | bản đảo ngược của danh sách hoặc chuỗi (tạo bản mới) |
+| `sắp_xếp(ds)` / `sắp_xếp(ds, đúng)` | bản đã sắp tăng dần / giảm dần (tạo bản mới) |
+| `dải(n)` / `dải(a, b)` / `dải(a, b, bước)` | danh sách số nguyên; `b` **không** được tính: `dải(3)` = `[0, 1, 2]` |
+| `tổng(ds)` | tổng các số |
+| `lớn_nhất(ds)` / `lớn_nhất(a, b, ...)` | giá trị lớn nhất |
+| `nhỏ_nhất(ds)` / `nhỏ_nhất(a, b, ...)` | giá trị nhỏ nhất |
+| `khóa(d)` / `giá_trị(d)` | danh sách khóa / giá trị của từ điển |
+| `chứa(x, y)` | `y` có trong danh sách / chuỗi / từ điển (khóa) không |
+| `tìm(x, y)` | vị trí đầu tiên của `y` trong chuỗi / danh sách, `-1` nếu không có |
+| `cắt(x, a, b)` | đoạn từ vị trí `a` đến trước `b` của chuỗi / danh sách (`b` không tính) |
+| `ánh_xạ(ds, f)` | danh sách mới: áp `f` lên từng phần tử |
+| `lọc(ds, f)` | danh sách mới: giữ phần tử mà `f(phần_tử)` là đúng |
+| `rút_gọn(ds, f, đầu)` | gộp danh sách thành một giá trị: `f(tích_lũy, phần_tử)`, bắt đầu từ `đầu` |
+| `sắp_xếp_theo(ds, f)` / `sắp_xếp_theo(ds, f, đúng)` | sắp xếp theo khóa `f(phần_tử)` (tăng / giảm dần) |
+| `đếm(x, y)` | đếm số lần `y` xuất hiện trong danh sách / chuỗi |
+| `thuộc_lớp(x, Lớp)` | `x` có là đối tượng của lớp đó không |
+
+**Chuỗi**
+
+| Hàm | Mô tả |
+|---|---|
+| `chữ_hoa(s)` / `chữ_thường(s)` | đổi hoa / thường |
+| `tách(s)` / `tách(s, sep)` | tách thành danh sách (mặc định theo khoảng trắng; `""` tách từng ký tự) |
+| `nối(ds, sep)` | nối các phần tử thành một chuỗi, cách nhau bởi `sep` |
+| `thay(s, a, b)` | thay mọi `a` bằng `b` |
+| `bỏ_khoảng_trắng(s)` | bỏ khoảng trắng đầu và cuối |
+| `bắt_đầu_bằng(s, p)` / `kết_thúc_bằng(s, p)` | kiểm tra đầu / cuối chuỗi |
+| `định_dạng(mẫu, a, b, ...)` | thay lần lượt mỗi `{}` trong mẫu bằng giá trị; `{{` và `}}` cho dấu ngoặc nhọn thật |
+
+**File và JSON**
+
+| Hàm | Mô tả |
+|---|---|
+| `đọc_file(đường_dẫn)` | đọc toàn bộ file văn bản (UTF-8), trả về chuỗi |
+| `ghi_file(đường_dẫn, nội_dung)` | ghi đè file |
+| `thêm_vào_file(đường_dẫn, nội_dung)` | ghi nối vào cuối file |
+| `file_tồn_tại(đường_dẫn)` | file / thư mục có tồn tại không |
+| `danh_sách_file(thư_mục)` | tên các mục trong thư mục (mặc định thư mục hiện tại) |
+| `json_đọc(chuỗi)` | chuỗi JSON → danh sách / từ điển / số / ... |
+| `json_ghi(x)` / `json_ghi(x, đúng)` | giá trị → chuỗi JSON (tham số thứ hai: thụt dòng cho dễ đọc) |
+
+**Toán**
+
+| Hàm | Mô tả |
+|---|---|
+| `tuyệt_đối(x)`, `căn(x)` | giá trị tuyệt đối, căn bậc hai |
+| `làm_tròn(x)` / `làm_tròn(x, n)` | làm tròn (0,5 làm tròn ra xa số 0) đến `n` chữ số thập phân |
+| `sàn(x)` / `trần(x)` | làm tròn xuống / lên thành số nguyên |
+| `sin(x)` `cos(x)` `tan(x)` | lượng giác (radian) |
+| `log(x)` / `log(x, cơ_số)` | logarit tự nhiên / theo cơ số |
+| `pi` | hằng số π (là biến, không phải hàm) |
+| `ngẫu_nhiên()` | số thực từ 0 đến 1 |
+| `ngẫu_nhiên(a, b)` | số nguyên ngẫu nhiên từ `a` đến `b` (gồm cả `b`) |
+| `chọn_ngẫu_nhiên(x)` | phần tử ngẫu nhiên của danh sách / chuỗi |
+
+**Hệ thống**
+
+| Hàm | Mô tả |
+|---|---|
+| `thời_gian()` | số giây hiện tại (dùng để đo thời gian chạy) |
+| `ngày_giờ()` | chuỗi dạng `2026-12-13 03:45:00` |
+| `ngủ(giây)` | tạm dừng |
+| `lỗi(nội_dung)` | tạo lỗi (có thể bắt bằng `thử ... bắt`) |
+| `dừng_hẳn()` / `dừng_hẳn(mã)` | kết thúc chương trình |
+| `đối_số()` | danh sách các đối số dòng lệnh đứng sau tên file (chuỗi). Ví dụ `vietlang.exe f.viet a b` → `["a", "b"]` |
+
+## 13. Tính năng mới trong 1.2 (chỉ có ở `vietlang.exe`, bản Python chưa có)
+
+### 13.1 Cú pháp
+
+```
+# chọn / trường_hợp (switch). Không "rơi" sang trường hợp sau.
+chọn điểm
+trường_hợp 10, 9 thì
+    in("giỏi")
+trường_hợp 5 thì
+    in("trung bình")
+khác
+    in("khác")
+hết
+
+# biểu thức điều kiện: a nếu điều_kiện khác b
+in("chẵn" nếu x % 2 == 0 khác "lẻ")
+
+# cắt: ds[a:b], ds[:b], ds[a:], ds[-2:]   (dùng được cho chuỗi và mảng_số)
+in(ds[1:3], "xin chào"[0:3])
+
+# chuỗi nhiều dòng (ba dấu nháy " hoặc ')
+đặt thơ = """
+Dòng một
+Dòng hai"""
+
+# gọi hàm có sẵn kiểu phương thức: x.hàm(...) = hàm(x, ...)
+ds.thêm(5)          # = thêm(ds, 5)
+in(ds.độ_dài(), "abc".chữ_hoa(), d.khóa())
+# vài tên tiếng Anh cũng dùng được: length len upper lower split join replace strip
+# append insert pop keys values contains find count map filter reverse sort
+```
+
+`chọn`, `trường_hợp` (không dấu: `chon`, `truong_hop`) là từ khóa mới, không dùng làm tên biến được nữa.
+Trong `chọn`, lệnh `thoát`/`tiếp` tác động lên vòng lặp bao ngoài.
+
+### 13.2 Kiểu số cố định và mảng số
+
+Số thường vẫn là `số`. Khi cần đúng kích thước (dữ liệu nhị phân, gọi DLL, âm thanh):
+
+| Hàm | Ý nghĩa |
+|---|---|
+| `nguyên8(x)` `byte(x)` `nguyên16(x)` `nguyên32(x)` `nguyên64(x)` | ép về số nguyên có kích thước cố định (tràn thì quấn vòng: `byte(300)` = 44) |
+| `thực32(x)` `thực64(x)` | ép về số thực 32/64 bit |
+| `mảng_số(kiểu, n)` | mảng `n` số 0 liền khối; `kiểu` là `"byte"`, `"nguyên16"`, `"nguyên32"`, `"nguyên64"`, `"thực32"`, `"thực64"` |
+| `mảng_số(kiểu, danh_sách)` | tạo từ danh sách; `mảng_số("byte", "chuỗi")` lấy các byte UTF-8 |
+| `kiểu_mảng(m)` `thành_danh_sách(m)` `mảng_sao_chép(m)` `mảng_điền(m, x)` | thông tin / chuyển đổi |
+| `byte_thành_chuỗi(m)` | mảng byte → chuỗi UTF-8 |
+| `mảng_cộng(a, b)` `mảng_trừ` `mảng_nhân` `mảng_chia` | tính từng phần tử (`b` là mảng cùng độ dài hoặc một số) |
+| `mảng_tổng(m)` `mảng_lớn_nhất(m)` `mảng_nhỏ_nhất(m)` | thống kê |
+
+Mảng số dùng `m[i]`, `m[i] = x`, `m[a:b]`, `độ_dài(m)`, `lặp mỗi x trong m` như danh sách. `loại(m)` là `"mảng_số"`.
+
+### 13.3 Gọi hàm trong DLL (FFI, chỉ Windows)
+
+```
+đặt k = nạp_dll("kernel32.dll")
+in(gọi_dll(k, "GetTickCount"))
+đặt buf = mảng_số("nguyên16", 256)
+đặt cỡ = mảng_số("nguyên32", [256])
+gọi_dll(k, "GetComputerNameW", buf, cỡ)
+in(utf16_thành_chuỗi(buf))
+```
+
+- Tham số: số nguyên, `đúng`/`sai`, `rỗng` (= 0), chuỗi, `mảng_số` (truyền con trỏ tới dữ liệu, DLL ghi vào được).
+- Chuỗi truyền dạng UTF-16 nếu tên hàm kết thúc bằng `W`, ngược lại dạng UTF-8 có số 0 ở cuối.
+- Kết quả trả về là số nguyên (con trỏ cũng là số). Chưa hỗ trợ tham số số thực và hàm gọi ngược (callback).
+- `lỗi_hệ_thống()` = GetLastError; `đọc_chuỗi_con_trỏ(con_trỏ, utf16=sai)` đọc chuỗi kết thúc bằng 0.
+- Gọi sai hàm/sai tham số có thể làm chương trình sập — chỉ dùng khi biết rõ hàm C cần gì.
+
+### 13.4 Luồng, kênh, khóa
+
+```
+hàm tính(n)
+    trả n * n
+hết
+đặt l = luồng(tính, 7)        # chạy song song, trả về ngay
+in(chờ(l))                    # đợi xong, lấy kết quả (lỗi trong luồng được báo lại ở đây)
+
+đặt k = kênh(10)              # kênh chứa tối đa 10 giá trị (kênh() = không đệm)
+luồng(hàm() gửi(k, "xin chào") hết)
+in(nhận(k))                   # đợi tới khi có giá trị; nhận(k, 2) chờ tối đa 2 giây
+đóng_kênh(k)                  # nhận từ kênh đã đóng và trống trả về rỗng
+
+đặt kh = khóa_luồng()
+với_khóa(kh, hàm() đếm += 1 hết)    # hoặc giữ_khóa(kh) ... nhả_khóa(kh)
+```
+
+Khác: `xong_chưa(l)`, `chờ(l, số_giây)`, `kênh_đã_đóng(k)`, `số_lõi_cpu()`.
+Các luồng dùng chung biến toàn cục. Bộ thông dịch có khóa toàn cục giống Python: dữ liệu không bao giờ bị hỏng, các luồng thay phiên nhau chạy; khi một luồng đang chờ (ngủ, kênh, mạng, file, chạy lệnh) thì luồng khác chạy thật song song. Việc tính toán nặng thuần túy không nhanh hơn khi chia luồng.
+Chương trình chính kết thúc thì các luồng còn chạy cũng dừng — hãy `chờ` chúng. Nếu chờ một kênh mà không còn luồng nào khác có thể gửi/nhận, VietLang báo lỗi thay vì treo.
+
+### 13.5 Thư viện chuẩn mở rộng
+
+| Nhóm | Hàm |
+|---|---|
+| Biểu thức chính quy (cú pháp RE2) | `regex_khớp(mẫu, s)` `regex_tìm` `regex_tìm_tất_cả` `regex_nhóm` (danh sách nhóm hoặc rỗng) `regex_thay(mẫu, s, thay)` (`thay` là chuỗi có `$1` hoặc hàm) `regex_tách` |
+| File nhị phân | `đọc_byte(đường_dẫn)` → mảng byte; `ghi_byte(đường_dẫn, dữ_liệu, nối_thêm=sai)`; `xóa_file` `tạo_thư_mục` |
+| Đọc/ghi số trong byte | `byte_đọc_số(m, vị_trí, kiểu, lớn_trước=sai)` `byte_ghi_số(m, vị_trí, kiểu, giá_trị, lớn_trước=sai)` |
+| Mã hóa | `base64_mã_hóa` `base64_giải_mã` (→ mảng byte) `băm_sha256` `băm_md5` `mã_hóa_url` `giải_mã_url` |
+| Chạy chương trình khác | `chạy_lệnh("dir")` (qua cmd) hoặc `chạy_lệnh("git", ["status"], đầu_vào)` → `{"mã", "ra", "lỗi"}`; `biến_môi_trường(tên[, giá_trị])` |
+| HTTP máy khách | `http_lấy(url, tiêu_đề)` `http_gửi(url, nội_dung, tiêu_đề)` (từ điển được gửi dạng JSON) `http_yêu_cầu(phương_thức, url, nội_dung, tiêu_đề)` → `{"mã", "nội_dung", "byte", "tiêu_đề"}` |
+| HTTP máy chủ | `http_phục_vụ(cổng, hàm_xử_lý)` (chạy tới khi Ctrl+C); `máy_chủ_http(cổng hoặc "địa_chỉ:cổng", hàm)` chạy nền, `dừng_máy_chủ(m)`, `cổng_của(m)` |
+| TCP | `tcp_kết_nối("máy:cổng")` `tcp_lắng_nghe(cổng)` `tcp_chấp_nhận(nghe)` `tcp_gửi(kn, dữ_liệu)` `tcp_nhận(kn, tối_đa)` `tcp_nhận_dòng(kn)` `tcp_đóng(x)` |
+
+Hàm xử lý HTTP nhận từ điển `{"phương_thức", "đường_dẫn", "truy_vấn", "nội_dung", "tiêu_đề", "địa_chỉ"}` và trả về: chuỗi (HTML), từ điển/danh sách khác (gửi dạng JSON), hoặc `{"mã": 404, "nội_dung": ..., "tiêu_đề": {...}}`. Mỗi yêu cầu chạy trong luồng riêng.
+
+```
+hàm xử_lý(yc)
+    trả "<h1>Xin chào " + yc["đường_dẫn"] + "</h1>"
+hết
+http_phục_vụ(8080, xử_lý)
+```
+
+### 13.6 Công cụ
+
+- **Gỡ lỗi từng bước:** `vietlang.exe --go-loi file.viet`. Lệnh: Enter/`n` bước tiếp, `c` chạy tới điểm dừng, `d 12` đặt điểm dừng dòng 12, `x 12` xóa, `p biểu_thức` xem giá trị, `v` xem biến, `q` thoát.
+- **Quản lý gói:** `vietlang.exe --goi cai <url hoặc file.viet> [tên]` tải gói về thư mục `goi\` (ghi nguồn và mã băm vào `goi\goi.json`); `--goi ds`, `--goi go <tên>`, `--goi cap_nhat`. Trong chương trình: `nạp "tên"` tự tìm trong `goi\` cạnh chương trình rồi cạnh `vietlang.exe`. Chưa có kho gói chung: gói là file `.viet` bất kỳ trên mạng hoặc trên máy.
+- **VS Code:** thư mục `ma_nguon\cong_cu\vscode-vietlang` (trong file zip mã nguồn) là phần mở rộng tô màu cú pháp; chép vào `%USERPROFILE%\.vscode\extensions\` rồi mở lại VS Code.
+
+### 13.7 Giao diện cửa sổ (chỉ Windows)
+
+Viết như nói chuyện. Chạy hết chương trình thì cửa sổ tự hiện ra, đóng cửa sổ là chương trình kết thúc.
+
+```
+tạo cửa sổ "Máy nghe nhạc" rộng 360
+tạo nhãn "Chưa phát" cỡ chữ 18 là trạng_thái
+tạo nút "Phát" màu đỏ viền xanh chữ trắng
+tạo nút "Dừng" màu xám nhạt viền xám đậm dày 2 bên cạnh
+tạo ô nhập "bài 1" là ô
+
+khi bấm nút "Phát" thì
+    trạng_thái.đặt_chữ("Đang phát: " + ô.lấy_chữ())
+hết
+khi bấm nút "Dừng" thì
+    trạng_thái.đặt_chữ("Đã dừng")
+hết
+```
+
+Câu `tạo`:
+- Loại: `cửa sổ`, `nút`, `nhãn`, `ô nhập`. Sau đó là chữ hiển thị (chuỗi hoặc biểu thức).
+- Tùy chọn, viết theo thứ tự nào cũng được:
+  - `rộng N`, `cao N`, `tại X, Y` (tính bằng điểm ảnh từ góc trên trái), `bên cạnh` (đặt cạnh phần tử vừa tạo).
+  - `màu M` (màu nền), `chữ M` hoặc `màu chữ M`, `viền M`, `dày N` (độ dày viền), `cỡ chữ N`.
+  - `là tên` (đặt tên biến để dùng sau).
+- Không ghi vị trí thì các phần tử tự xếp từ trên xuống. Không ghi `cao` cho cửa sổ thì cửa sổ tự cao vừa nội dung.
+- Nút, nhãn, ô nhập nằm trong cửa sổ tạo gần nhất (chưa tạo cửa sổ thì tự có cửa sổ "VietLang").
+- Màu: `đỏ`, `xanh` (xanh dương), `xanh lá`, `xanh dương`, `xanh nhạt`, `xanh đậm`, `xanh ngọc`, `vàng`, `cam`, `tím`, `hồng`, `nâu`, `đen`, `trắng`, `xám`, `xám nhạt`, `xám đậm`, `bạc`, `đỏ đậm`; hoặc mã `"#ff8800"`; hoặc `[r, g, b]`.
+
+Câu `khi bấm nút "Chữ" thì ... hết` hoặc `khi bấm tên_biến thì ... hết` gắn việc cần làm khi bấm (nút hoặc nhãn).
+
+Các hàm (dùng kiểu `x.hàm(...)` hoặc `hàm(x, ...)`):
+
+| Hàm | Ý nghĩa |
+|---|---|
+| `đặt_chữ(x, chữ)` `lấy_chữ(x)` | đổi / đọc chữ (cửa sổ: tiêu đề; ô nhập: nội dung người dùng gõ) |
+| `đặt_màu(x, màu)` `đặt_màu_chữ` `đặt_viền(x, màu, dày)` `đặt_cỡ_chữ` | đổi kiểu dáng |
+| `đặt_vị_trí(x, trái, trên)` `đặt_cỡ(x, rộng, cao)` `hiện(x)` `ẩn(x)` | vị trí, kích thước, ẩn hiện |
+| `khi_bấm(x, hàm)` `bấm(x)` | gắn hàm xử lý / bấm thử bằng mã |
+| `hẹn_giờ(cửa_sổ, mili_giây, hàm, lặp_lại=sai)` `hủy_hẹn_giờ(cửa_sổ, mã)` | hẹn giờ chạy hàm |
+| `hộp_thoại(nội_dung, tiêu_đề)` `hỏi_có_không(câu_hỏi)` → đúng/sai | hộp thông báo |
+| `đóng_cửa_sổ(x)` `chạy_giao_diện()` `chụp_cửa_sổ(cửa_sổ, "ảnh.png")` | đóng, chạy ngay (không đợi hết chương trình), chụp ảnh |
+| `phát_âm_thanh("file.wav", lặp=sai)` `dừng_âm_thanh()` | phát âm thanh .wav |
+| `cửa_sổ(tiêu_đề, rộng, cao)` `nút(cửa_sổ, chữ, x, y, rộng, cao)` `nhãn_chữ(...)` `ô_nhập(...)` | tạo bằng hàm (`cửa_sổ` có thể là `rỗng`) |
+
+- Ô nhập cao từ 60 trở lên thì gõ được nhiều dòng.
+- Luồng phụ được đổi chữ, màu, đóng cửa sổ; tạo phần tử mới và `hẹn_giờ` thì phải làm ở chương trình chính.
+- Từ `tạo`, `bấm` vẫn dùng làm tên biến được.
+- File .exe đóng gói từ chương trình giao diện vẫn mở kèm cửa sổ dòng lệnh đen phía sau.
+
+Ví dụ đầy đủ: `vi_du\giao_dien.viet`.
+
+## 14. Những thứ VietLang **chưa** có
+
+`++` / `--`, thuộc tính khai báo trong thân `lớp` (chỉ khai báo hàm; gán thuộc tính trong `khởi_tạo`). Khối lệnh không dùng `{}`.
+`vietlang.exe` vẫn là bộ thông dịch (đã tối ưu, tốc độ cỡ Python); `--dong-goi` gói bộ thông dịch + mã vào một .exe chứ không dịch ra mã máy.
+
+Hàm có sẵn dùng sai số lượng tham số hoặc sai kiểu sẽ báo lỗi tiếng Việt kèm số dòng.
+
+## 15. Chạy, đóng gói thành .exe
+
+```
+vietlang.exe                      mở REPL (gõ lệnh trực tiếp, :q để thoát)
+vietlang.exe file.viet a b        chạy file, đối_số() = ["a", "b"]
+vietlang.exe -c "in(1 + 2)"       chạy một đoạn mã
+vietlang.exe --dong-goi file.viet [-o ten.exe]
+vietlang.exe --go-loi file.viet    chạy từng bước để gỡ lỗi
+vietlang.exe --goi cai|ds|go|cap_nhat ...   quản lý gói
+vietlang.exe -v | -h              phiên bản | trợ giúp
+```
+
+- `--dong-goi` tạo ra một file `.exe` chạy độc lập (không cần `vietlang.exe`, không cần cài gì). File `.viet` chính và các mô đun được `nạp "đường/dẫn/cố/định"` đều được nhúng vào trong. Đường dẫn `nạp` tính toán lúc chạy (ví dụ `nạp tên_biến`) thì không nhúng được, và chương trình sẽ báo cảnh báo lúc đóng gói.
+- File dữ liệu mà chương trình đọc bằng `đọc_file` **không** được nhúng; chúng vẫn nằm ngoài đĩa.
+- Chạy `.exe` bằng cách bấm đúp thì cửa sổ chờ nhấn Enter trước khi đóng, để kịp đọc kết quả.
+- Nhấn Ctrl+C một lần để dừng chương trình; hai lần liên tiếp để thoát ngay.
+- Mã thoát: 0 bình thường, 1 có lỗi trong chương trình, 2 không đọc được file, hoặc `dừng_hẳn(mã)`.
+
+Khác biệt nhỏ giữa bản `.exe` và bản Python: độ sâu đệ quy tối đa 10000 (Python: 3000); số nguyên vượt giới hạn 64-bit tự chuyển sang số lớn nên kết quả vẫn đúng.
+
+---
+
+## 16. Ví dụ hoàn chỉnh
+
+```
+# Trò chơi đoán số
+đặt bí_mật = ngẫu_nhiên(1, 100)
+đặt lần = 0
+đặt thắng = sai
+khi không thắng làm
+    đặt đoán = số(nhập("Đoán số (1-100): "))
+    lần += 1
+    nếu đoán == bí_mật thì
+        in("Đúng rồi! Bạn đoán trong", lần, "lần.")
+        thắng = đúng
+    khác nếu đoán < bí_mật thì
+        in("Số bí mật lớn hơn.")
+    khác
+        in("Số bí mật nhỏ hơn.")
+    hết
+hết
+```
+
+```
+# Đếm số lần xuất hiện của từng từ
+đặt câu = "một hai một ba hai một"
+đặt đếm = {}
+lặp mỗi từ_đơn trong tách(câu) làm
+    nếu chứa(đếm, từ_đơn) thì
+        đếm[từ_đơn] += 1
+    khác
+        đếm[từ_đơn] = 1
+    hết
+hết
+lặp mỗi k trong khóa(đếm) làm
+    in(k, ":", đếm[k])
+hết
+```
+
+Xem thêm `vidu.viet` (cơ bản) và `vidu_nang_cao.viet` + `thu_vien.viet` (lớp, kế thừa, mô đun, JSON, file) để có thêm nhiều ví dụ chạy được.

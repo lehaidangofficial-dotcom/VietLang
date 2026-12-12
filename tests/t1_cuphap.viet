@@ -1,0 +1,52 @@
+# Kiểm tra phần 1: cú pháp mới
+hàm xếp_loại(điểm)
+    chọn điểm
+    trường_hợp 10, 9 thì
+        trả "giỏi"
+    trường_hợp 5 thì
+        trả "trung bình"
+    khác
+        trả "khác"
+    hết
+hết
+in(xếp_loại(10), xếp_loại(9), xếp_loại(5), xếp_loại(1))
+
+chọn "b"
+trường_hợp "a" thì
+    in("sai")
+trường_hợp "b" thì
+    in("đúng chữ b")
+hết
+
+đặt x = 7
+in("chẵn" nếu x % 2 == 0 khác "lẻ")
+in(1 nếu sai khác 2 nếu sai khác 3)
+
+đặt ds = [0, 1, 2, 3, 4, 5]
+in(ds[1:3], ds[:2], ds[4:], ds[-2:], ds[:])
+in("xin chào"[0:3], "abc"[1:])
+
+đặt thơ = """
+Dòng một
+Dòng "hai"
+Dòng ba"""
+in(thơ)
+in(độ_dài(tách(thơ, "\n")))
+
+in(ds.độ_dài(), "abc".chữ_hoa(), ds.length(), "a,b".split(","))
+ds.thêm(6)
+in(ds)
+đặt d = {"a": 1}
+in(d.khóa(), d.keys())
+in([3, 1, 2].sắp_xếp(), "  x ".bỏ_khoảng_trắng())
+
+# vòng lặp có 'chọn' bên trong và 'thoát'
+lặp i từ 1 đến 5 làm
+    chọn i
+    trường_hợp 3 thì
+        thoát
+    khác
+        viết(i, " ")
+    hết
+hết
+in()

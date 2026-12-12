@@ -1,0 +1,35 @@
+{
+  "name": "vietlang",
+  "displayName": "VietLang",
+  "description": "Tô màu cú pháp cho ngôn ngữ lập trình tiếng Việt VietLang (.viet)",
+  "version": "1.2.0",
+  "publisher": "vietlang",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "vietlang",
+        "aliases": [
+          "VietLang",
+          "vietlang"
+        ],
+        "extensions": [
+          ".viet"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "vietlang",
+        "scopeName": "source.vietlang",
+        "path": "./syntaxes/vietlang.tmLanguage.json"
+      }
+    ]
+  }
+}

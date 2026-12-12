@@ -1,0 +1,13 @@
+# Mô đun mẫu: được nạp bằng  nạp "thu_vien.viet" là tv
+đặt phiên_bản = "1.0"
+
+hàm bình_phương(x)
+    trả về x * x
+hết
+
+hàm trung_bình(ds)
+    nếu độ_dài(ds) == 0 thì
+        lỗi("Danh sách rỗng, không tính được trung bình")
+    hết
+    trả về tổng(ds) / độ_dài(ds)
+hết

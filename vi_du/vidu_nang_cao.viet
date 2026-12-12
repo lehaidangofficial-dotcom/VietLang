@@ -1,0 +1,91 @@
+# VietLang 1.1 - lớp, kế thừa, mô đun, file, JSON. Chạy: python vietlang.py vidu_nang_cao.viet
+
+in("=== 1. Lớp và đối tượng ===")
+lớp ConNgười
+    hàm khởi_tạo(tên, tuổi)
+        này.tên = tên
+        này.tuổi = tuổi
+    hết
+
+    hàm giới_thiệu()
+        trả về định_dạng("Tôi là {}, {} tuổi", này.tên, này.tuổi)
+    hết
+
+    hàm sinh_nhật()
+        này.tuổi += 1
+    hết
+
+    hàm thành_chuỗi()
+        trả về "ConNgười(" + này.tên + ")"
+    hết
+hết
+
+đặt an = ConNgười("An", 20)
+in(an.giới_thiệu())
+an.sinh_nhật()
+in(an.tuổi, "|", an)
+
+in("=== 2. Kế thừa ===")
+lớp SinhViên kế_thừa ConNgười
+    hàm khởi_tạo(tên, tuổi, trường)
+        cha.khởi_tạo(tên, tuổi)
+        này.trường = trường
+    hết
+
+    hàm giới_thiệu()
+        trả về cha.giới_thiệu() + ", học ở " + này.trường
+    hết
+hết
+
+đặt bình = SinhViên("Bình", 19, "Bách Khoa")
+in(bình.giới_thiệu())
+in(thuộc_lớp(bình, ConNgười), thuộc_lớp(an, SinhViên), loại(bình))
+
+in("=== 3. Ví dụ thực tế: tài khoản ngân hàng ===")
+lớp TàiKhoản
+    hàm khởi_tạo(chủ, số_dư)
+        này.chủ = chủ
+        này.số_dư = số_dư
+    hết
+    hàm rút(tiền)
+        nếu tiền > này.số_dư thì
+            lỗi("Số dư không đủ")
+        hết
+        này.số_dư -= tiền
+    hết
+hết
+đặt tk = TàiKhoản("Lan", 100)
+tk.rút(30)
+in("Số dư còn:", tk.số_dư)
+thử
+    tk.rút(500)
+bắt e
+    in("Không rút được:", e)
+hết
+
+in("=== 4. Mô đun ===")
+nạp "thu_vien.viet" là tv
+in(tv.phiên_bản, tv.bình_phương(9), tv.trung_bình([1, 2, 3, 4]))
+
+in("=== 5. Toán tử trong ===")
+in(3 trong [1, 2, 3], "ab" trong "xabx", "k" trong {"k": 1}, 9 không trong [1, 2, 3])
+
+in("=== 6. JSON ===")
+đặt dữ_liệu = {"tên": "An", "điểm": [8, 9.5], "đạt": đúng}
+đặt chuỗi_json = json_ghi(dữ_liệu)
+in(chuỗi_json)
+đặt lại = json_đọc(chuỗi_json)
+in(lại["điểm"][1], lại["đạt"])
+
+in("=== 7. Đọc / ghi file ===")
+ghi_file("tam_thoi.txt", "dòng một\ndòng hai\n")
+thêm_vào_file("tam_thoi.txt", "dòng ba\n")
+đặt dòng = tách(bỏ_khoảng_trắng(đọc_file("tam_thoi.txt")), "\n")
+in(độ_dài(dòng), "dòng:", dòng)
+in("File tồn tại:", file_tồn_tại("tam_thoi.txt"))
+
+in("=== 8. Hàm bậc cao ===")
+đặt số_liệu = [5, 2, 9, 1]
+in(rút_gọn(số_liệu, hàm(a, b) trả về a + b hết, 0))
+in(sắp_xếp_theo(["ccc", "a", "bb"], độ_dài))
+in(đếm("banana", "a"), đếm([1, 2, 1, 1], 1))

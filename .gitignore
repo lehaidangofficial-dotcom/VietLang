@@ -1,0 +1,18 @@
+# Chương trình đã biên dịch
+*.exe
+*.test
+*.zip
+vietlang
+build/
+dist/
+
+# File tạm khi chạy thử
+tests/_*
+tam_thoi.txt
+*.png
+!ung_ho_qr.jpg
+
+# Gói tải về và file hệ điều hành
+goi/
+Thumbs.db
+.DS_Store

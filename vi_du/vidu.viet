@@ -1,0 +1,144 @@
+# VietLang - ví dụ tổng hợp. Chạy: python vietlang.py vidu.viet
+
+in("=== 1. Xin chào ===")
+đặt tên = "Việt"
+in("Xin chào,", tên)
+
+in("=== 2. Biến và phép tính ===")
+đặt a = 10
+đặt b = 3
+in("a + b =", a + b)
+in("a / b =", a / b)
+in("a // b =", a // b, "| a % b =", a % b, "| a ** b =", a ** b)
+a += 5
+in("Sau khi a += 5, a =", a)
+
+in("=== 3. Điều kiện ===")
+đặt điểm = 8.5
+nếu điểm >= 9 thì
+    in("Xuất sắc")
+khác nếu điểm >= 7 thì
+    in("Khá")
+khác
+    in("Cần cố gắng")
+hết
+
+in("=== 4. Vòng lặp ===")
+lặp i từ 1 đến 5 làm
+    viết(i, " ")
+hết
+in()
+lặp i từ 10 đến 0 bước -5 làm
+    viết(i, " ")
+hết
+in()
+đặt n = 1
+khi n < 100 làm
+    n = n * 2
+hết
+in("n =", n)
+
+in("=== 5. Hàm và đệ quy ===")
+hàm giai_thừa(n)
+    nếu n <= 1 thì
+        trả về 1
+    hết
+    trả về n * giai_thừa(n - 1)
+hết
+in("5! =", giai_thừa(5), "| 20! =", giai_thừa(20))
+
+hàm fib(n)
+    nếu n < 2 thì trả về n hết
+    trả về fib(n - 1) + fib(n - 2)
+hết
+in("Fibonacci:", ánh_xạ(dải(10), fib))
+
+in("=== 6. Danh sách ===")
+đặt ds = [5, 3, 8, 1]
+thêm(ds, 10)
+in("Danh sách:", ds, "| độ dài:", độ_dài(ds))
+in("Sắp xếp:", sắp_xếp(ds), "| giảm dần:", sắp_xếp(ds, đúng))
+in("Bình phương:", ánh_xạ(ds, hàm(x) trả về x * x hết))
+in("Số chẵn:", lọc(ds, hàm(x) trả về x % 2 == 0 hết))
+in("Tổng:", tổng(ds), "| lớn nhất:", lớn_nhất(ds), "| nhỏ nhất:", nhỏ_nhất(ds))
+ds[0] = 99
+in("Phần tử đầu:", ds[0], "| phần tử cuối:", ds[-1])
+
+in("=== 7. Từ điển ===")
+đặt sv = {"tên": "An", "tuổi": 20}
+sv["lớp"] = "10A"
+lặp mỗi k trong khóa(sv) làm
+    in(k, "=", sv[k])
+hết
+in("Có khóa 'tuổi'?", chứa(sv, "tuổi"))
+
+in("=== 8. Chuỗi ===")
+đặt câu = "học lập trình thật vui"
+in(chữ_hoa(câu))
+in(tách(câu))
+in(nối(["a", "b", "c"], "-"))
+in("Chào " + tên + "! Bạn " + 20 + " tuổi.")
+lặp mỗi ch trong "abc" làm
+    viết("[", ch, "]")
+hết
+in()
+
+in("=== 9. Closure (hàm nhớ biến) ===")
+hàm tạo_bộ_đếm()
+    đặt dem = 0
+    trả về hàm()
+        dem = dem + 1
+        trả về dem
+    hết
+hết
+đặt đếm = tạo_bộ_đếm()
+đếm()
+đếm()
+in("Gọi lần 3:", đếm())
+
+in("=== 10. Bắt lỗi ===")
+thử
+    in(10 / 0)
+bắt e
+    in("Bắt được lỗi:", e)
+hết
+thử
+    lỗi("lỗi do tôi tự tạo")
+bắt e
+    in("Bắt được:", e)
+hết
+
+in("=== 11. FizzBuzz và số nguyên tố ===")
+lặp i từ 1 đến 15 làm
+    nếu i % 15 == 0 thì
+        viết("FizzBuzz ")
+    khác nếu i % 3 == 0 thì
+        viết("Fizz ")
+    khác nếu i % 5 == 0 thì
+        viết("Buzz ")
+    khác
+        viết(i, " ")
+    hết
+hết
+in()
+
+hàm là_nguyên_tố(n)
+    nếu n < 2 thì trả về sai hết
+    lặp i từ 2 đến căn(n) làm
+        nếu n % i == 0 thì trả về sai hết
+    hết
+    trả về đúng
+hết
+đặt snt = []
+lặp n từ 1 đến 40 làm
+    nếu là_nguyên_tố(n) thì thêm(snt, n) hết
+hết
+in("Số nguyên tố đến 40:", snt)
+
+in("=== 12. thoát và tiếp ===")
+lặp i từ 1 đến 10 làm
+    nếu i == 3 thì tiếp hết
+    nếu i == 7 thì thoát hết
+    viết(i, " ")
+hết
+in()

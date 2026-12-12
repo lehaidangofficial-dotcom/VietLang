@@ -1,0 +1,780 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"math/big"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// Value là giá trị lúc chạy:
+//
+//	nil (rỗng), bool, int64, *big.Int, float64, string,
+//	*List, *Dict, *Func, *Builtin, *Class, *Object, *Bound, *Module, *Super
+type Value interface{}
+
+type List struct{ items []Value }
+
+type Func struct {
+	name   string
+	params []string
+	body   []Stmt
+	env    *Env
+	mod    *ModInfo
+	info   *FnInfo
+}
+
+type Builtin struct {
+	name string
+	fn   func(it *Interp, args []Value) Value
+	lo   int
+	hi   int // -1: không giới hạn
+}
+
+type Class struct {
+	name    string
+	parent  *Class
+	methods map[string]*Func
+	it      *Interp
+}
+
+type Object struct {
+	cls   *Class
+	attrs map[string]Value
+	order []string
+}
+
+type Bound struct {
+	fn    *Func
+	obj   *Object
+	owner *Class
+}
+
+type Super struct {
+	obj *Object
+	cls *Class
+}
+
+type Module struct {
+	name string
+	env  *Env
+}
+
+type ModInfo struct {
+	name string
+	src  string
+}
+
+var canonNames = map[string]string{"khoi_tao": "khởi_tạo", "thanh_chuoi": "thành_chuỗi"}
+
+func canon(name string) string {
+	if c, ok := canonNames[name]; ok {
+		return c
+	}
+	return name
+}
+
+func (c *Class) find(name string) (*Func, *Class) {
+	name = canon(name)
+	for k := c; k != nil; k = k.parent {
+		if f, ok := k.methods[name]; ok {
+			return f, k
+		}
+	}
+	return nil, nil
+}
+
+func (o *Object) setAttr(name string, v Value) {
+	if _, ok := o.attrs[name]; !ok {
+		o.order = append(o.order, name)
+	}
+	o.attrs[name] = v
+}
+
+// ---------------------------------------------------------------- Dict có thứ tự
+type nilKey struct{}
+type bigKey string
+
+type Dict struct {
+	keys []Value
+	vals []Value
+	idx  map[interface{}]int
+}
+
+func newDict() *Dict { return &Dict{idx: map[interface{}]int{}} }
+
+// hashKey đổi một giá trị thành khóa so sánh được; ok=false nếu không dùng làm khóa được.
+func hashKey(v Value) (interface{}, bool) {
+	switch x := v.(type) {
+	case nil:
+		return nilKey{}, true
+	case bool, int64, string:
+		return x, true
+	case float64:
+		if x == math.Trunc(x) && math.Abs(x) < 9e18 {
+			return int64(x), true
+		}
+		return x, true
+	case *big.Int:
+		return bigKey(x.String()), true
+	case *List, *Dict:
+		return nil, false
+	}
+	return v, true
+}
+
+func (d *Dict) get(k Value) (Value, bool, bool) {
+	h, ok := hashKey(k)
+	if !ok {
+		return nil, false, false
+	}
+	i, found := d.idx[h]
+	if !found {
+		return nil, false, true
+	}
+	return d.vals[i], true, true
+}
+
+// set trả về false nếu khóa không hợp lệ.
+func (d *Dict) set(k, v Value) bool {
+	h, ok := hashKey(k)
+	if !ok {
+		return false
+	}
+	if i, found := d.idx[h]; found {
+		d.vals[i] = v
+		return true
+	}
+	d.idx[h] = len(d.keys)
+	d.keys = append(d.keys, k)
+	d.vals = append(d.vals, v)
+	return true
+}
+
+func (d *Dict) del(k Value) bool {
+	h, ok := hashKey(k)
+	if !ok {
+		return false
+	}
+	i, found := d.idx[h]
+	if !found {
+		return true
+	}
+	d.keys = append(d.keys[:i], d.keys[i+1:]...)
+	d.vals = append(d.vals[:i], d.vals[i+1:]...)
+	delete(d.idx, h)
+	for j := i; j < len(d.keys); j++ {
+		hh, _ := hashKey(d.keys[j])
+		d.idx[hh] = j
+	}
+	return true
+}
+
+func (d *Dict) size() int { return len(d.keys) }
+
+// ---------------------------------------------------------------- Môi trường biến
+// ---------------------------------------------------------------- Ký hiệu (tên biến -> số hiệu)
+type Sym = int32
+
+var symIDs = make(map[string]Sym, 512)
+var symNames []string
+
+func symOf(s string) Sym {
+	if id, ok := symIDs[s]; ok {
+		return id
+	}
+	id := Sym(len(symNames))
+	symIDs[s] = id
+	symNames = append(symNames, s)
+	return id
+}
+
+var (
+	symThis  = symOf("này")
+	symThis2 = symOf("nay")
+	symSuper = symOf("cha")
+)
+
+type unsetT struct{ _ byte }
+
+// unsetV đánh dấu ô chưa có biến trong bảng đặc (dense).
+var unsetV Value = &unsetT{}
+
+// ---------------------------------------------------------------- Môi trường biến
+// Mỗi hàm gọi tạo một Env nhỏ (mảng sym/giá trị nằm sẵn trong struct).
+// Env gốc, toàn cục và của mô đun dùng bảng đặc theo số hiệu (không băm).
+type envExt struct {
+	dense []Value
+	m     map[Sym]Value
+}
+
+const envInline = 6
+const envSmallMax = 16
+
+type Env struct {
+	parent *Env
+	syms   []Sym
+	vals   []Value
+	ext    *envExt
+	inlS   [envInline]Sym
+	inlV   [envInline]Value
+}
+
+func newEnv(parent *Env, capHint int) *Env {
+	e := &Env{parent: parent}
+	if capHint <= envInline {
+		e.syms = e.inlS[:0]
+		e.vals = e.inlV[:0]
+	} else {
+		e.syms = make([]Sym, 0, capHint)
+		e.vals = make([]Value, 0, capHint)
+	}
+	return e
+}
+
+// newDenseEnv: môi trường dùng bảng đặc (gốc, toàn cục, mô đun).
+func newDenseEnv(parent *Env) *Env {
+	e := &Env{parent: parent}
+	d := make([]Value, len(symNames)+64)
+	for i := range d {
+		d[i] = unsetV
+	}
+	e.ext = &envExt{dense: d}
+	return e
+}
+
+func (e *Env) getLocal(s Sym) (Value, bool) {
+	if x := e.ext; x != nil {
+		if x.dense != nil {
+			if int(s) < len(x.dense) {
+				if v := x.dense[s]; v != unsetV {
+					return v, true
+				}
+			}
+			return nil, false
+		}
+		v, ok := x.m[s]
+		return v, ok
+	}
+	for i := len(e.syms) - 1; i >= 0; i-- {
+		if e.syms[i] == s {
+			return e.vals[i], true
+		}
+	}
+	return nil, false
+}
+
+func (e *Env) setLocal(s Sym, v Value) {
+	if x := e.ext; x != nil {
+		if x.dense != nil {
+			if int(s) >= len(x.dense) {
+				n := len(symNames) + 64
+				if n <= int(s) {
+					n = int(s) + 64
+				}
+				nd := make([]Value, n)
+				copy(nd, x.dense)
+				for i := len(x.dense); i < n; i++ {
+					nd[i] = unsetV
+				}
+				x.dense = nd
+			}
+			x.dense[s] = v
+			return
+		}
+		x.m[s] = v
+		return
+	}
+	for i := len(e.syms) - 1; i >= 0; i-- {
+		if e.syms[i] == s {
+			e.vals[i] = v
+			return
+		}
+	}
+	if len(e.syms) >= envSmallMax {
+		m := make(map[Sym]Value, 32)
+		for i, n := range e.syms {
+			m[n] = e.vals[i]
+		}
+		m[s] = v
+		e.ext = &envExt{m: m}
+		e.syms, e.vals = nil, nil
+		return
+	}
+	e.syms = append(e.syms, s)
+	e.vals = append(e.vals, v)
+}
+
+// Dạng nhận tên chuỗi, dùng cho các đường ít chạy (hàm có sẵn, thuộc tính mô đun).
+func (e *Env) getLocalName(name string) (Value, bool) { return e.getLocal(symOf(name)) }
+func (e *Env) setLocalName(name string, v Value)      { e.setLocal(symOf(name), v) }
+
+func (e *Env) lookup(s Sym) (Value, bool) {
+	for k := e; k != nil; k = k.parent {
+		if v, ok := k.getLocal(s); ok {
+			return v, true
+		}
+	}
+	return nil, false
+}
+
+// owner trả về môi trường chứa biến (hoặc nil).
+func (e *Env) owner(s Sym) *Env {
+	for k := e; k != nil; k = k.parent {
+		if _, ok := k.getLocal(s); ok {
+			return k
+		}
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------- Kiểu và số
+func isNum(v Value) bool {
+	switch v.(type) {
+	case int64, float64, *big.Int:
+		return true
+	}
+	return false
+}
+
+func isInt(v Value) bool {
+	switch v.(type) {
+	case int64, *big.Int:
+		return true
+	}
+	return false
+}
+
+func normBig(b *big.Int) Value {
+	if b.IsInt64() {
+		return b.Int64()
+	}
+	return b
+}
+
+func toBig(v Value) *big.Int {
+	switch x := v.(type) {
+	case int64:
+		return big.NewInt(x)
+	case *big.Int:
+		return x
+	}
+	return nil
+}
+
+// toFloat đổi số sang float64; ok=false nếu số nguyên quá lớn.
+func toFloat(v Value) (float64, bool) {
+	switch x := v.(type) {
+	case int64:
+		return float64(x), true
+	case float64:
+		return x, true
+	case *big.Int:
+		f, _ := new(big.Float).SetInt(x).Float64()
+		if math.IsInf(f, 0) {
+			return 0, false
+		}
+		return f, true
+	}
+	return 0, false
+}
+
+func loai(v Value) string {
+	if ev, ok := v.(extValue); ok {
+		return ev.extType()
+	}
+	switch v.(type) {
+	case nil:
+		return "rỗng"
+	case bool:
+		return "logic"
+	case int64, float64, *big.Int:
+		return "số"
+	case string:
+		return "chuỗi"
+	case *List:
+		return "danh_sách"
+	case *Dict:
+		return "từ_điển"
+	case *Object:
+		return "đối_tượng"
+	case *Class:
+		return "lớp"
+	case *Module:
+		return "mô_đun"
+	}
+	return "hàm"
+}
+
+// ---------------------------------------------------------------- Hiển thị
+func fmtFloat(f float64) string {
+	if f != f {
+		return "không_phải_số"
+	}
+	if math.IsInf(f, 1) {
+		return "vô_cực"
+	}
+	if math.IsInf(f, -1) {
+		return "-vô_cực"
+	}
+	if f == math.Trunc(f) && math.Abs(f) < 1e15 {
+		return strconv.FormatInt(int64(f), 10)
+	}
+	return strconv.FormatFloat(f, 'g', 15, 64)
+}
+
+func (it *Interp) toStr(v Value) string {
+	if ev, ok := v.(extValue); ok {
+		return ev.extStr(it)
+	}
+	switch x := v.(type) {
+	case nil:
+		return "rỗng"
+	case bool:
+		if x {
+			return "đúng"
+		}
+		return "sai"
+	case string:
+		return x
+	case int64:
+		return strconv.FormatInt(x, 10)
+	case *big.Int:
+		return x.String()
+	case float64:
+		return fmtFloat(x)
+	case *List:
+		var sb strings.Builder
+		sb.WriteByte('[')
+		for i, e := range x.items {
+			if i > 0 {
+				sb.WriteString(", ")
+			}
+			sb.WriteString(it.toRepr(e))
+		}
+		sb.WriteByte(']')
+		return sb.String()
+	case *Dict:
+		var sb strings.Builder
+		sb.WriteByte('{')
+		for i, k := range x.keys {
+			if i > 0 {
+				sb.WriteString(", ")
+			}
+			sb.WriteString(it.toRepr(k))
+			sb.WriteString(": ")
+			sb.WriteString(it.toRepr(x.vals[i]))
+		}
+		sb.WriteByte('}')
+		return sb.String()
+	case *Func:
+		return "<hàm " + x.name + ">"
+	case *Builtin:
+		return "<hàm có sẵn " + x.name + ">"
+	case *Object:
+		if m, owner := x.cls.find("thành_chuỗi"); m != nil {
+			r := it.callFunc(m, nil, 0, &Bound{m, x, owner})
+			if s, ok := r.(string); ok {
+				return s
+			}
+			return it.toStr(r)
+		}
+		return "<đối tượng " + x.cls.name + ">"
+	case *Class:
+		return "<lớp " + x.name + ">"
+	case *Module:
+		return "<mô_đun " + x.name + ">"
+	case *Bound:
+		return "<phương thức " + x.fn.name + ">"
+	case *Super:
+		return "<cha>"
+	}
+	return fmt.Sprint(v)
+}
+
+func (it *Interp) toRepr(v Value) string {
+	if s, ok := v.(string); ok {
+		s = strings.ReplaceAll(s, "\\", "\\\\")
+		s = strings.ReplaceAll(s, "\"", "\\\"")
+		s = strings.ReplaceAll(s, "\n", "\\n")
+		return "\"" + s + "\""
+	}
+	return it.toStr(v)
+}
+
+// ---------------------------------------------------------------- So sánh
+func equals(a, b Value) bool {
+	if x, ok := a.(bool); ok {
+		y, ok2 := b.(bool)
+		return ok2 && x == y
+	}
+	if _, ok := b.(bool); ok {
+		return false
+	}
+	switch x := a.(type) {
+	case nil:
+		return b == nil
+	case string:
+		y, ok := b.(string)
+		return ok && x == y
+	case int64:
+		switch y := b.(type) {
+		case int64:
+			return x == y
+		case float64:
+			return float64(x) == y
+		}
+		return false
+	case float64:
+		switch y := b.(type) {
+		case int64:
+			return x == float64(y)
+		case float64:
+			return x == y
+		case *big.Int:
+			f, ok := toFloat(y)
+			return ok && f == x
+		}
+		return false
+	case *big.Int:
+		switch y := b.(type) {
+		case *big.Int:
+			return x.Cmp(y) == 0
+		case float64:
+			f, ok := toFloat(x)
+			return ok && f == y
+		}
+		return false
+	case *List:
+		y, ok := b.(*List)
+		if !ok || len(x.items) != len(y.items) {
+			return false
+		}
+		for i := range x.items {
+			if !equals(x.items[i], y.items[i]) {
+				return false
+			}
+		}
+		return true
+	case *Dict:
+		y, ok := b.(*Dict)
+		if !ok || x.size() != y.size() {
+			return false
+		}
+		for i, k := range x.keys {
+			v2, found, _ := y.get(k)
+			if !found || !equals(x.vals[i], v2) {
+				return false
+			}
+		}
+		return true
+	}
+	return a == b
+}
+
+// cmpNum so sánh hai số: -1, 0, 1.
+func cmpNum(a, b Value) int {
+	switch x := a.(type) {
+	case int64:
+		switch y := b.(type) {
+		case int64:
+			if x < y {
+				return -1
+			} else if x > y {
+				return 1
+			}
+			return 0
+		case *big.Int:
+			return -y.Sign()
+		case float64:
+			return cmpF(float64(x), y)
+		}
+	case *big.Int:
+		switch y := b.(type) {
+		case int64:
+			return x.Sign()
+		case *big.Int:
+			return x.Cmp(y)
+		case float64:
+			f, _ := new(big.Float).SetInt(x).Float64()
+			return cmpF(f, y)
+		}
+	case float64:
+		switch y := b.(type) {
+		case int64:
+			return cmpF(x, float64(y))
+		case *big.Int:
+			f, _ := new(big.Float).SetInt(y).Float64()
+			return cmpF(x, f)
+		case float64:
+			return cmpF(x, y)
+		}
+	}
+	return 0
+}
+
+func cmpF(a, b float64) int {
+	if a < b {
+		return -1
+	} else if a > b {
+		return 1
+	}
+	return 0
+}
+
+// compareValues dùng cho sắp xếp / lớn nhất / nhỏ nhất: số với số, chuỗi với chuỗi, danh sách với danh sách.
+func compareValues(a, b Value) (int, bool) {
+	if isNum(a) && isNum(b) {
+		return cmpNum(a, b), true
+	}
+	if x, ok := a.(bool); ok {
+		var xi Value = int64(0)
+		if x {
+			xi = int64(1)
+		}
+		switch y := b.(type) {
+		case bool:
+			var yi Value = int64(0)
+			if y {
+				yi = int64(1)
+			}
+			return cmpNum(xi, yi), true
+		default:
+			if isNum(b) {
+				return cmpNum(xi, b), true
+			}
+		}
+		return 0, false
+	}
+	if isNum(a) {
+		if y, ok := b.(bool); ok {
+			var yi Value = int64(0)
+			if y {
+				yi = int64(1)
+			}
+			return cmpNum(a, yi), true
+		}
+		return 0, false
+	}
+	switch x := a.(type) {
+	case string:
+		y, ok := b.(string)
+		if !ok {
+			return 0, false
+		}
+		return strings.Compare(x, y), true
+	case *List:
+		y, ok := b.(*List)
+		if !ok {
+			return 0, false
+		}
+		for i := 0; i < len(x.items) && i < len(y.items); i++ {
+			if equals(x.items[i], y.items[i]) {
+				continue
+			}
+			return compareValues(x.items[i], y.items[i])
+		}
+		return cmpInt(len(x.items), len(y.items)), true
+	}
+	return 0, false
+}
+
+func cmpInt(a, b int) int {
+	if a < b {
+		return -1
+	} else if a > b {
+		return 1
+	}
+	return 0
+}
+
+func truthy(v Value) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case int64:
+		return x != 0
+	case float64:
+		return x != 0
+	case string:
+		return len(x) > 0
+	case *List:
+		return len(x.items) > 0
+	case *Dict:
+		return x.size() > 0
+	}
+	return true
+}
+
+// ---------------------------------------------------------------- Chuỗi theo ký tự (rune)
+func runeLen(s string) int { return utf8.RuneCountInString(s) }
+
+// runeAt trả về ký tự thứ i (đã chuẩn hóa chỉ số) của chuỗi.
+func runeAt(s string, i int) string {
+	n := 0
+	for pos, r := range s {
+		if n == i {
+			return s[pos : pos+utf8.RuneLen(r)]
+		}
+		n++
+	}
+	return ""
+}
+
+// pyFloatRepr giống repr(float) của Python (dùng cho JSON).
+func pyFloatRepr(f float64) string {
+	if f != f {
+		return "NaN"
+	}
+	if math.IsInf(f, 1) {
+		return "Infinity"
+	}
+	if math.IsInf(f, -1) {
+		return "-Infinity"
+	}
+	if f == 0 {
+		if math.Signbit(f) {
+			return "-0.0"
+		}
+		return "0.0"
+	}
+	s := strconv.FormatFloat(f, 'e', -1, 64) // d.ddde±XX
+	neg := false
+	if s[0] == '-' {
+		neg = true
+		s = s[1:]
+	}
+	ePos := strings.IndexByte(s, 'e')
+	mant, expS := s[:ePos], s[ePos+1:]
+	exp10, _ := strconv.Atoi(expS)
+	digits := strings.Replace(mant, ".", "", 1)
+	var out string
+	if exp10 <= -5 || exp10 >= 16 {
+		out = digits[:1]
+		if len(digits) > 1 {
+			out += "." + digits[1:]
+		}
+		sign := "+"
+		if exp10 < 0 {
+			sign = "-"
+			exp10 = -exp10
+		}
+		out += fmt.Sprintf("e%s%02d", sign, exp10)
+	} else if exp10 >= 0 {
+		if len(digits) <= exp10+1 {
+			out = digits + strings.Repeat("0", exp10+1-len(digits)) + ".0"
+		} else {
+			out = digits[:exp10+1] + "." + digits[exp10+1:]
+		}
+	} else {
+		out = "0." + strings.Repeat("0", -exp10-1) + digits
+	}
+	if neg {
+		out = "-" + out
+	}
+	return out
+}

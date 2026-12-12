@@ -1,0 +1,59 @@
+# Kiểm tra phần 5: thư viện chuẩn mở rộng
+in(regex_khớp("^\d+$", "12345"), regex_tìm("\d+", "abc 42 x"), regex_tìm_tất_cả("[a-z]+", "ab 12 cd"))
+in(regex_nhóm("(\w+)@(\w+)", "gửi tới an@viet nhé"), regex_thay("(\d+)", "a1b22", "<$1>"))
+in(regex_thay("\d", "a1b2", hàm(m) trả số(m) * 2 hết), regex_tách("[,;] *", "a, b;c"))
+
+# file nhị phân
+đặt b = mảng_số("byte", 12)
+byte_ghi_số(b, 0, "nguyên32", 123456)
+byte_ghi_số(b, 4, "thực64", 3.25)
+ghi_byte("tests/_tam.bin", b)
+đặt c = đọc_byte("tests/_tam.bin")
+in(độ_dài(c), byte_đọc_số(c, 0, "nguyên32"), byte_đọc_số(c, 4, "thực64"))
+byte_ghi_số(b, 0, "nguyên16", 258, đúng)
+in(b[0], b[1], byte_đọc_số(b, 0, "nguyên16", đúng))
+xóa_file("tests/_tam.bin")
+in(file_tồn_tại("tests/_tam.bin"))
+in(base64_mã_hóa("xin chào"), byte_thành_chuỗi(base64_giải_mã("eGluIGNow6Bv")))
+in(băm_sha256("abc"))
+in(mã_hóa_url("a b&c"), giải_mã_url("a+b%26c"))
+
+# chạy chương trình khác
+đặt r = chạy_lệnh("echo hello")
+in(r["mã"], bỏ_khoảng_trắng(r["ra"]))
+in(chạy_lệnh("exit 3")["mã"])
+
+# máy chủ + máy khách HTTP (trên máy, cổng tự chọn)
+hàm xử_lý(yc)
+    nếu yc["đường_dẫn"] == "/json" thì
+        trả {"tên": yc["truy_vấn"]["ten"], "pt": yc["phương_thức"]}
+    hết
+    nếu yc["phương_thức"] == "POST" thì
+        trả {"mã": 201, "nội_dung": "nhận: " + yc["nội_dung"]}
+    hết
+    trả "<b>chào</b>"
+hết
+đặt mc = máy_chủ_http("127.0.0.1:0", xử_lý)
+đặt gốc = "http://127.0.0.1:" + chuỗi(cổng_của(mc))
+đặt t = http_lấy(gốc + "/")
+in(t["mã"], t["nội_dung"])
+in(json_đọc(http_lấy(gốc + "/json?ten=An")["nội_dung"]))
+đặt p = http_gửi(gốc + "/x", "dữ liệu")
+in(p["mã"], p["nội_dung"])
+dừng_máy_chủ(mc)
+
+# TCP: máy chủ dội lại chạy trong luồng
+đặt nghe = tcp_lắng_nghe("127.0.0.1:0")
+hàm dội()
+    đặt kn = tcp_chấp_nhận(nghe)
+    đặt d = tcp_nhận_dòng(kn)
+    tcp_gửi(kn, "dội: " + d + "\n")
+    tcp_đóng(kn)
+hết
+đặt lu = luồng(dội)
+đặt kn = tcp_kết_nối("127.0.0.1:" + chuỗi(cổng_của(nghe)))
+tcp_gửi(kn, "xin chào\n")
+in(tcp_nhận_dòng(kn))
+chờ(lu)
+tcp_đóng(kn)
+tcp_đóng(nghe)

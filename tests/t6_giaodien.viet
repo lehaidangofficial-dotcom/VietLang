@@ -1,0 +1,28 @@
+# Kiểm tra phần 8: giao diện cửa sổ + câu tiếng Việt
+tạo cửa sổ "Máy nghe nhạc" rộng 360 là cs
+tạo nhãn "Chưa phát" cỡ chữ 18 là trạng_thái
+tạo nút "Phát" màu đỏ viền xanh chữ trắng
+tạo nút "Dừng" màu xám nhạt viền xám đậm dày 2 bên cạnh
+tạo ô nhập "bài hát 1" là ô
+tạo nhãn "Nhãn có nền" màu vàng viền cam
+
+đặt số_lần = 0
+khi bấm nút "Phát" thì
+    số_lần += 1
+    trạng_thái.đặt_chữ("Đang phát: " + ô.lấy_chữ())
+hết
+khi bấm nút "Dừng" thì
+    đặt_chữ(trạng_thái, "Đã dừng")
+hết
+
+hàm kiểm_tra()
+    bấm(_gd_tìm("nút", "Phát"))
+    in(lấy_chữ(trạng_thái), số_lần)
+    nếu độ_dài(đối_số()) > 0 thì
+        chụp_cửa_sổ(cs, đối_số()[0])
+    hết
+    bấm(_gd_tìm("nút", "Dừng"))
+    in(trạng_thái.lấy_chữ(), loại(cs), loại(ô))
+    đóng_cửa_sổ(cs)
+hết
+hẹn_giờ(cs, 300, kiểm_tra)

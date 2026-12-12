@@ -1,0 +1,46 @@
+VIETLANG - NGON NGU LAP TRINH TIENG VIET
+========================================
+
+Thu muc nay gom:
+  vietlang.exe          chuong trinh chinh (Windows 64-bit, khong can cai gi them)
+  vi_du\                cac chuong trinh mau (.viet)
+  DacTa_VietLang.md     dac ta ngon ngu day du (dua file nay cho AI de no viet code VietLang)
+  vietlang.py           ban Python (tuy chon, can cai Python; chua co tinh nang 1.2)
+  ma_nguon\             ma nguon Go cua vietlang.exe
+
+CACH CHAY (mo CMD hoac PowerShell trong thu muc nay):
+
+  vietlang.exe vi_du\vidu.viet                chay mot file
+  vietlang.exe vi_du\vidu_nang_cao.viet
+  vietlang.exe                                 go lenh truc tiep (thoat: :q)
+  vietlang.exe -c "in(1 + 2)"                  chay mot dong lenh
+
+DONG GOI THANH .EXE RIENG (chay tren may khac khong can vietlang.exe):
+
+  vietlang.exe --dong-goi vi_du\vidu.viet -o vidu.exe
+
+MOI TRONG BAN 1.2 (xem chi tiet muc 13 trong DacTa_VietLang.md):
+
+  - Cu phap: chon/truong_hop (switch), "a neu dk khac b", cat ds[1:3],
+    chuoi nhieu dong """...""", goi ham kieu ds.do_dai(), s.chu_hoa()
+  - So co dinh: nguyen8/16/32/64, thuc32/64, mang_so("thuc32", n)
+  - Goi DLL Windows: nap_dll("kernel32.dll"), goi_dll(dll, "Ten", ...)
+  - Luong: luong(ham, ...), cho(l), kenh(), gui(k, x), nhan(k), khoa_luong()
+  - Thu vien: regex_..., doc_byte/ghi_byte, chay_lenh, http_lay/http_gui,
+    http_phuc_vu (may chu web), tcp_..., base64, bam_sha256
+  - Giao dien cua so (viet nhu noi chuyen), xem vi_du\giao_dien.viet:
+        tao cua so "May tinh" rong 380
+        tao nut "Cong" mau xanh chu trang vien xanh dam
+        khi bam nut "Cong" thi ... het
+  - Go loi tung buoc:   vietlang.exe --go-loi file.viet   (go h de xem lenh)
+  - Quan ly goi:        vietlang.exe --goi cai <url hoac file.viet>
+                        vietlang.exe --goi ds | --goi go <ten>
+                        roi trong chuong trinh: nap "ten"
+  - To mau VS Code: giai nen ma_nguon\VietLang_nguon_Go.zip, chep thu muc
+    cong_cu\vscode-vietlang vao %USERPROFILE%\.vscode\extensions\
+  - Chay kiem tra: trong thu muc ma nguon, chay  sh tests/chay_kiem_tra.sh
+
+Ghi chu:
+  - File .viet luu bang UTF-8. Co the viet co dau (neu, het) hoac khong dau (neu, het).
+  - Ctrl+C dung chuong trinh. Bam 2 lan de thoat ngay.
+  - Windows co the hien canh bao SmartScreen vi file chua ky so: chon "More info" -> "Run anyway".

@@ -1,0 +1,18 @@
+# Kiểm tra phần 3: gọi DLL của Windows
+đặt k = nạp_dll("kernel32.dll")
+in(loại(k), gọi_dll(k, "GetTickCount") > 0)
+in(gọi_dll(k, "lstrlenW", "xin chào"), gọi_dll(k, "lstrlenA", "abc"))
+đặt buf = mảng_số("nguyên16", 64)
+gọi_dll(k, "SetEnvironmentVariableW", "VL_THU", "chào")
+đặt n = gọi_dll(k, "GetEnvironmentVariableW", "VL_THU", buf, 64)
+in(n, utf16_thành_chuỗi(buf))
+đặt kích_thước = mảng_số("nguyên32", [64])
+in(gọi_dll(k, "GetComputerNameW", buf, kích_thước) != 0, độ_dài(utf16_thành_chuỗi(buf)) == kích_thước[0])
+in(đọc_chuỗi_con_trỏ(gọi_dll(k, "GetCommandLineW"), đúng) != "")
+đặt u = nạp_dll("user32.dll")
+in(gọi_dll(u, "GetSystemMetrics", 0) > 0)
+thử
+    gọi_dll(k, "HamKhongCo")
+bắt e
+    in(e)
+hết

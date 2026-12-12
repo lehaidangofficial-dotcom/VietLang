@@ -1,0 +1,23 @@
+=== 1. Lớp và đối tượng ===
+Tôi là An, 20 tuổi
+21 | ConNgười(An)
+=== 2. Kế thừa ===
+Tôi là Bình, 19 tuổi, học ở Bách Khoa
+đúng sai đối_tượng
+=== 3. Ví dụ thực tế: tài khoản ngân hàng ===
+Số dư còn: 70
+Không rút được: Số dư không đủ
+=== 4. Mô đun ===
+1.0 81 2.5
+=== 5. Toán tử trong ===
+đúng đúng đúng đúng
+=== 6. JSON ===
+{"tên": "An", "điểm": [8, 9.5], "đạt": true}
+9.5 đúng
+=== 7. Đọc / ghi file ===
+3 dòng: ["dòng một", "dòng hai", "dòng ba"]
+File tồn tại: đúng
+=== 8. Hàm bậc cao ===
+17
+["a", "bb", "ccc"]
+3 3

@@ -1,0 +1,10 @@
+Biên dịch VietLang từ mã nguồn Go (cần Go 1.21 trở lên):
+
+  cd vietlang_go
+  go build -trimpath -ldflags="-s -w" -o vietlang.exe .                       (trên Windows)
+  GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o vietlang.exe .   (biên dịch chéo từ Linux/Mac)
+
+Chạy:
+  vietlang.exe                         mở REPL
+  vietlang.exe vi_du\vidu.viet         chạy một file
+  vietlang.exe --dong-goi chuong_trinh.viet -o chuong_trinh.exe

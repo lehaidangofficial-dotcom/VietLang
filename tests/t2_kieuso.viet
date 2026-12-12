@@ -1,0 +1,22 @@
+# Kiểm tra phần 2: kiểu số cố định và mảng số
+in(nguyên8(200), byte(300), nguyên16(70000), nguyên32(4294967297), nguyên64(3.9))
+in(thực32(0.1), thực64(1))
+đặt a = mảng_số("thực32", 4)
+a[0] = 1.5
+a[1] = 2
+in(a, độ_dài(a), kiểu_mảng(a), loại(a))
+đặt b = mảng_số("nguyên16", [1, 2, 3, 40000])
+in(b, b[-1], b[1:3])
+in(mảng_cộng(b, 1), mảng_nhân(a, 2), mảng_tổng(b), mảng_lớn_nhất(b))
+đặt t = 0
+lặp mỗi x trong b làm
+    t += x
+hết
+in(t, b.thành_danh_sách(), b.độ_dài())
+đặt c = mảng_số("byte", "Xin")
+in(c, byte_thành_chuỗi(c))
+thử
+    b[10] = 1
+bắt lỗi
+    in("bắt:", lỗi)
+hết
