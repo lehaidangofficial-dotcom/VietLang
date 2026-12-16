@@ -193,7 +193,11 @@ func (it *Interp) startHTTP(addr Value, handler Value) *HttpServer {
 		extra := map[string]string{}
 		var outBytes []byte
 		if errText != "" {
-			code, ctype, out = 500, "text/plain; charset=utf-8", errText
+			// Không gửi chi tiết lỗi (dòng mã, đường dẫn file...) cho người truy cập:
+			// in ra màn hình máy chủ để người lập trình xem, trình duyệt chỉ nhận thông báo chung.
+			flushOut()
+			fmt.Fprintf(os.Stderr, "[máy chủ HTTP] Lỗi khi xử lý %s %s: %s\n", r.Method, r.URL.Path, errText)
+			code, ctype, out = 500, "text/plain; charset=utf-8", "Lỗi máy chủ (500)"
 		} else {
 			switch x := res.(type) {
 			case nil:
@@ -246,7 +250,9 @@ func (it *Interp) startHTTP(addr Value, handler Value) *HttpServer {
 			io.WriteString(w, out)
 		}
 	})
-	s := &HttpServer{srv: &http.Server{Handler: mux, ReadHeaderTimeout: 20 * time.Second}, ln: ln, done: make(chan struct{})}
+	s := &HttpServer{srv: &http.Server{Handler: mux, ReadHeaderTimeout: 20 * time.Second,
+		ReadTimeout: 120 * time.Second, IdleTimeout: 120 * time.Second, MaxHeaderBytes: 1 << 20},
+		ln: ln, done: make(chan struct{})}
 	atomic.StoreInt32(&threadsOn, 1)
 	atomic.AddInt32(&liveThreads, 1)
 	go func() {
@@ -514,7 +520,7 @@ func installStdlib(it *Interp, reg regFn) {
 		if err != nil {
 			it.bfail("'%s': địa chỉ không hợp lệ: %s", name, u)
 		}
-		req.Header.Set("User-Agent", "VietLang/1.2")
+		req.Header.Set("User-Agent", "VietLang/"+version)
 		if hdr != nil {
 			for i, k := range hdr.keys {
 				req.Header.Set(it.toStr(k), it.toStr(hdr.vals[i]))

@@ -1,0 +1,67 @@
+# Kiểm tra tự động mỗi lần đẩy mã hoặc mở Pull Request.
+name: Kiểm tra
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kiem-tra:
+    name: Kiểm tra (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: vietlang_go/go.mod
+          cache-dependency-path: vietlang_go/go.mod
+      - name: go vet + go test
+        working-directory: vietlang_go
+        shell: bash
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+      - name: Biên dịch
+        working-directory: vietlang_go
+        shell: bash
+        run: go build -trimpath -o ../vietlang_test.exe .
+      - name: Chạy bộ kiểm tra .viet
+        shell: bash
+        run: sh tests/chay_kiem_tra.sh ./vietlang_test.exe
+      - name: Thử ngẫu nhiên trình phân tích cú pháp (30 giây)
+        if: runner.os == 'Linux'
+        working-directory: vietlang_go
+        run: go test -run '^$' -fuzz FuzzParse -fuzztime 30s .
+
+  lo-hong-thu-vien:
+    name: Dò lỗ hổng đã biết (govulncheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: govulncheck
+        working-directory: vietlang_go
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...

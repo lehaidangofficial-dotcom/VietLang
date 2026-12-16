@@ -38,6 +38,14 @@ type Class struct {
 	parent  *Class
 	methods map[string]*Func
 	it      *Interp
+	fields  []classField
+}
+
+// classField: thuộc tính khai báo trong thân lớp, tính lại cho từng đối tượng mới.
+type classField struct {
+	def FieldDef
+	env *Env
+	mod *ModInfo
 }
 
 type Object struct {
@@ -425,7 +433,21 @@ func fmtFloat(f float64) string {
 	return strconv.FormatFloat(f, 'g', 15, 64)
 }
 
-func (it *Interp) toStr(v Value) string {
+func (it *Interp) toStr(v Value) string { return it.toStrS(v, nil) }
+
+// onStack: v có đang được in ở tầng ngoài không (danh sách / từ điển tự chứa chính nó).
+func onStack(seen []Value, v Value) bool {
+	for _, s := range seen {
+		if s == v {
+			return true
+		}
+	}
+	return false
+}
+
+// toStrS giống toStr nhưng nhớ các danh sách / từ điển đang in dở, để cấu trúc vòng
+// (ví dụ ds chứa chính nó) in ra [...] thay vì đệ quy vô hạn rồi sập.
+func (it *Interp) toStrS(v Value, seen []Value) string {
 	if ev, ok := v.(extValue); ok {
 		return ev.extStr(it)
 	}
@@ -446,26 +468,34 @@ func (it *Interp) toStr(v Value) string {
 	case float64:
 		return fmtFloat(x)
 	case *List:
+		if onStack(seen, x) || len(seen) > maxShowDepth {
+			return "[...]"
+		}
+		seen = append(seen, x)
 		var sb strings.Builder
 		sb.WriteByte('[')
 		for i, e := range x.items {
 			if i > 0 {
 				sb.WriteString(", ")
 			}
-			sb.WriteString(it.toRepr(e))
+			sb.WriteString(it.toReprS(e, seen))
 		}
 		sb.WriteByte(']')
 		return sb.String()
 	case *Dict:
+		if onStack(seen, x) || len(seen) > maxShowDepth {
+			return "{...}"
+		}
+		seen = append(seen, x)
 		var sb strings.Builder
 		sb.WriteByte('{')
 		for i, k := range x.keys {
 			if i > 0 {
 				sb.WriteString(", ")
 			}
-			sb.WriteString(it.toRepr(k))
+			sb.WriteString(it.toReprS(k, seen))
 			sb.WriteString(": ")
-			sb.WriteString(it.toRepr(x.vals[i]))
+			sb.WriteString(it.toReprS(x.vals[i], seen))
 		}
 		sb.WriteByte('}')
 		return sb.String()
@@ -494,18 +524,29 @@ func (it *Interp) toStr(v Value) string {
 	return fmt.Sprint(v)
 }
 
-func (it *Interp) toRepr(v Value) string {
+func (it *Interp) toRepr(v Value) string { return it.toReprS(v, nil) }
+
+func (it *Interp) toReprS(v Value, seen []Value) string {
 	if s, ok := v.(string); ok {
 		s = strings.ReplaceAll(s, "\\", "\\\\")
 		s = strings.ReplaceAll(s, "\"", "\\\"")
 		s = strings.ReplaceAll(s, "\n", "\\n")
 		return "\"" + s + "\""
 	}
-	return it.toStr(v)
+	return it.toStrS(v, seen)
 }
 
+// maxShowDepth: lồng sâu hơn mức này thì in [...] để không tràn ngăn xếp.
+const maxShowDepth = 1000
+
 // ---------------------------------------------------------------- So sánh
-func equals(a, b Value) bool {
+func equals(a, b Value) bool { return equalsS(a, b, nil) }
+
+type cmpPair struct{ a, b Value }
+
+// equalsS so sánh có nhớ các cặp danh sách / từ điển đang so dở: gặp lại cùng cặp thì coi
+// là bằng nhau (cấu trúc vòng không còn làm sập chương trình).
+func equalsS(a, b Value, seen []cmpPair) bool {
 	if x, ok := a.(bool); ok {
 		y, ok2 := b.(bool)
 		return ok2 && x == y
@@ -552,8 +593,21 @@ func equals(a, b Value) bool {
 		if !ok || len(x.items) != len(y.items) {
 			return false
 		}
+		if x == y {
+			return true
+		}
+		p := cmpPair{x, y}
+		for _, q := range seen {
+			if q == p {
+				return true
+			}
+		}
+		if len(seen) > maxShowDepth {
+			return false
+		}
+		seen = append(seen, p)
 		for i := range x.items {
-			if !equals(x.items[i], y.items[i]) {
+			if !equalsS(x.items[i], y.items[i], seen) {
 				return false
 			}
 		}
@@ -563,9 +617,22 @@ func equals(a, b Value) bool {
 		if !ok || x.size() != y.size() {
 			return false
 		}
+		if x == y {
+			return true
+		}
+		p := cmpPair{x, y}
+		for _, q := range seen {
+			if q == p {
+				return true
+			}
+		}
+		if len(seen) > maxShowDepth {
+			return false
+		}
+		seen = append(seen, p)
 		for i, k := range x.keys {
 			v2, found, _ := y.get(k)
-			if !found || !equals(x.vals[i], v2) {
+			if !found || !equalsS(x.vals[i], v2, seen) {
 				return false
 			}
 		}
@@ -625,7 +692,12 @@ func cmpF(a, b float64) int {
 }
 
 // compareValues dùng cho sắp xếp / lớn nhất / nhỏ nhất: số với số, chuỗi với chuỗi, danh sách với danh sách.
-func compareValues(a, b Value) (int, bool) {
+func compareValues(a, b Value) (int, bool) { return compareValuesD(a, b, 0) }
+
+func compareValuesD(a, b Value, depth int) (int, bool) {
+	if depth > maxShowDepth {
+		return 0, false
+	}
 	if isNum(a) && isNum(b) {
 		return cmpNum(a, b), true
 	}
@@ -674,7 +746,7 @@ func compareValues(a, b Value) (int, bool) {
 			if equals(x.items[i], y.items[i]) {
 				continue
 			}
-			return compareValues(x.items[i], y.items[i])
+			return compareValuesD(x.items[i], y.items[i], depth+1)
 		}
 		return cmpInt(len(x.items), len(y.items)), true
 	}

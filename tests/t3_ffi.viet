@@ -1,4 +1,5 @@
 # Kiểm tra phần 3: gọi DLL của Windows
+# chỉ_windows (bộ kiểm tra bỏ qua file này khi chạy trên Linux/macOS)
 đặt k = nạp_dll("kernel32.dll")
 in(loại(k), gọi_dll(k, "GetTickCount") > 0)
 in(gọi_dll(k, "lstrlenW", "xin chào"), gọi_dll(k, "lstrlenA", "abc"))

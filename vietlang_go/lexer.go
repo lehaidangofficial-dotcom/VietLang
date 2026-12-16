@@ -278,6 +278,11 @@ func lex(src string) []Token {
 		}
 		if i+1 < n {
 			two := string(rs[i : i+2])
+			if (two == "++" || two == "--") && incDecHere(toks, rs, i+2) {
+				toks = append(toks, Token{kind: tOp, s: two, line: line})
+				i += 2
+				continue
+			}
 			if ops2[two] {
 				toks = append(toks, Token{kind: tOp, s: two, line: line})
 				i += 2
@@ -294,4 +299,41 @@ func lex(src string) []Token {
 	toks = append(toks, Token{kind: tNl, s: "\n", line: line})
 	toks = append(toks, Token{kind: tEOF, line: line})
 	return toks
+}
+
+// incDecHere: "x++" / "x--" chỉ được hiểu là tăng/giảm 1 khi đứng ngay sau một tên,
+// ')' hoặc ']' và là phần cuối của câu lệnh. Nhờ vậy "a--b" (a trừ âm b) vẫn giữ nghĩa cũ.
+func incDecHere(toks []Token, rs []rune, j int) bool {
+	if len(toks) == 0 {
+		return false
+	}
+	prev := toks[len(toks)-1]
+	if !(prev.kind == tId || (prev.kind == tOp && (prev.s == ")" || prev.s == "]"))) {
+		return false
+	}
+	// đang ở trong ( [ { thì xuống dòng không kết thúc câu lệnh: giữ nghĩa cũ
+	open := 0
+	for _, t := range toks {
+		if t.kind == tOp {
+			switch t.s {
+			case "(", "[", "{":
+				open++
+			case ")", "]", "}":
+				open--
+			}
+		}
+	}
+	if open > 0 {
+		return false
+	}
+	for ; j < len(rs); j++ {
+		switch rs[j] {
+		case ' ', '\t', '\r':
+			continue
+		case '\n', ';', '#':
+			return true
+		}
+		return false
+	}
+	return true
 }

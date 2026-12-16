@@ -368,6 +368,9 @@ func jsonKey(k Value) (string, bool) {
 }
 
 func dumpJSON(sb *strings.Builder, v Value, indent bool, level int) bool {
+	if level > 500 {
+		return false // lồng quá sâu hoặc cấu trúc vòng (ds chứa chính nó): không đổi được sang JSON
+	}
 	nl := func(l int) {
 		if indent {
 			sb.WriteByte('\n')

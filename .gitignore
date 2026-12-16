@@ -16,3 +16,6 @@ tam_thoi.txt
 goi/
 Thumbs.db
 .DS_Store
+
+# Dữ liệu sinh ra khi thử ngẫu nhiên (go test -fuzz)
+vietlang_go/testdata/fuzz/

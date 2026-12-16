@@ -275,7 +275,10 @@ func goiSave(d *Dict) error {
 }
 
 func goiFetch(src string) ([]byte, error) {
-	if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") {
+	if strings.HasPrefix(strings.ToLower(src), "http://") {
+		return nil, fmt.Errorf("chỉ cài gói qua https:// (http:// không mã hóa, nội dung có thể bị tráo trên đường truyền)")
+	}
+	if strings.HasPrefix(strings.ToLower(src), "https://") {
 		c := &http.Client{Timeout: 60 * time.Second}
 		resp, err := c.Get(src)
 		if err != nil {
@@ -285,9 +288,59 @@ func goiFetch(src string) ([]byte, error) {
 		if resp.StatusCode != 200 {
 			return nil, fmt.Errorf("máy chủ trả mã %d", resp.StatusCode)
 		}
-		return io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+		data, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20+1))
+		if err == nil && len(data) > 32<<20 {
+			return nil, fmt.Errorf("gói lớn hơn 32 MB")
+		}
+		return data, err
 	}
 	return os.ReadFile(src)
+}
+
+// goiVerify kiểm tra file gói còn đúng như lúc cài (so mã băm sha256 ghi trong goi.json).
+// Trả về thông báo lỗi, hoặc "" nếu không sao (hoặc gói không có trong goi.json).
+func goiVerify(path string, data []byte) string {
+	name := baseNoExt(filepath.Base(path))
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return ""
+	}
+	// Chỉ đọc goi.json nằm ngay trong thư mục "goi" chứa gói (đường dẫn đã chuẩn hóa, không còn "..").
+	dir := filepath.Dir(abs)
+	if strings.Contains(dir, "..") || filepath.Base(dir) != goiDir {
+		return ""
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "goi.json"))
+	if err != nil {
+		return ""
+	}
+	v, ok := parseJSON(decodeSource(raw))
+	if !ok {
+		return ""
+	}
+	idx, ok := v.(*Dict)
+	if !ok {
+		return ""
+	}
+	ent, found, _ := idx.get(name)
+	if !found {
+		return ""
+	}
+	d, ok := ent.(*Dict)
+	if !ok {
+		return ""
+	}
+	want, ok, _ := d.get("sha256")
+	ws, isStr := want.(string)
+	if !ok || !isStr || ws == "" {
+		return ""
+	}
+	h := sha256.Sum256(data)
+	if !strings.EqualFold(hex.EncodeToString(h[:]), ws) {
+		return fmt.Sprintf("Gói '%s' đã bị thay đổi so với lúc cài (mã băm sha256 không khớp). "+
+			"Nếu bạn tự sửa thì cài lại bằng: vietlang --goi cap_nhat %s", name, name)
+	}
+	return ""
 }
 
 func goiName(src string) string {
@@ -301,7 +354,9 @@ func goiName(src string) string {
 }
 
 const goiHelp = `Trình quản lý gói VietLang:
-  vietlang --goi cai <url hoặc đường_dẫn.viet> [tên]   cài gói vào thư mục goi/
+  vietlang --goi cai <url hoặc đường_dẫn.viet> [tên] [--sha256 <mã_băm>]
+                                                       cài gói vào thư mục goi/ (url phải là https://;
+                                                       có --sha256 thì chỉ cài khi nội dung đúng mã băm)
   vietlang --goi cap_nhat [tên]                        tải lại gói từ nguồn cũ
   vietlang --goi go <tên>                              gỡ gói
   vietlang --goi ds                                    xem các gói đã cài
@@ -315,11 +370,28 @@ func goiCmd(args []string) int {
 	}
 	cmd := stripDiacritics(strings.ToLower(args[0]))
 	idx := goiLoad()
-	install := func(name, src string) int {
+	install := func(name, src, wantHash string) int {
+		if !isIdentifier(name) {
+			fmt.Fprintf(os.Stderr, "Tên gói '%s' không hợp lệ\n", name)
+			return 2
+		}
 		data, err := goiFetch(src)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Không tải được '%s': %v\n", src, err)
 			return 1
+		}
+		h := sha256.Sum256(data)
+		got := hex.EncodeToString(h[:])
+		if wantHash != "" && !strings.EqualFold(wantHash, got) {
+			fmt.Fprintf(os.Stderr, "Gói '%s' có mã băm %s, không khớp mã băm yêu cầu %s. Không cài.\n", name, got, wantHash)
+			return 1
+		}
+		if old, found, _ := idx.get(name); found {
+			if d, ok := old.(*Dict); ok {
+				if v, ok, _ := d.get("sha256"); ok && fmt.Sprint(v) != got {
+					fmt.Printf("Lưu ý: nội dung gói '%s' đã khác lần cài trước (mã băm mới %s)\n", name, got)
+				}
+			}
 		}
 		if _, perr := parseSource(decodeSource(data)); perr != nil {
 			fmt.Fprintf(os.Stderr, "Gói '%s' không phải mã VietLang hợp lệ: %s\n", name, perr.Error())
@@ -333,8 +405,7 @@ func goiCmd(args []string) int {
 			fmt.Fprintln(os.Stderr, "Không ghi được file gói")
 			return 1
 		}
-		h := sha256.Sum256(data)
-		idx.set(name, mkDict("nguồn", src, "sha256", hex.EncodeToString(h[:]),
+		idx.set(name, mkDict("nguồn", src, "sha256", got,
 			"ngày", time.Now().Format("2006-01-02 15:04")))
 		if err := goiSave(idx); err != nil {
 			fmt.Fprintln(os.Stderr, "Không ghi được goi/goi.json")
@@ -349,15 +420,29 @@ func goiCmd(args []string) int {
 			fmt.Print(goiHelp)
 			return 2
 		}
-		name := goiName(args[1])
-		if len(args) > 2 {
-			name = args[2]
+		var rest []string
+		wantHash := ""
+		for i := 1; i < len(args); i++ {
+			if args[i] == "--sha256" && i+1 < len(args) {
+				wantHash = args[i+1]
+				i++
+				continue
+			}
+			rest = append(rest, args[i])
+		}
+		if len(rest) < 1 {
+			fmt.Print(goiHelp)
+			return 2
+		}
+		name := goiName(rest[0])
+		if len(rest) > 1 {
+			name = rest[1]
 		}
 		if !isIdentifier(name) {
 			fmt.Fprintf(os.Stderr, "Tên gói '%s' không hợp lệ; hãy ghi tên: --goi cai <nguồn> <tên>\n", name)
 			return 2
 		}
-		return install(name, args[1])
+		return install(name, rest[0], wantHash)
 	case "cap_nhat", "update":
 		code := 0
 		for i, k := range idx.keys {
@@ -371,7 +456,7 @@ func goiCmd(args []string) int {
 					src = fmt.Sprint(v)
 				}
 			}
-			if install(name, src) != 0 {
+			if install(name, src, "") != 0 {
 				code = 1
 			}
 		}
@@ -382,6 +467,10 @@ func goiCmd(args []string) int {
 			return 2
 		}
 		name := args[1]
+		if !isIdentifier(name) {
+			fmt.Fprintf(os.Stderr, "Tên gói '%s' không hợp lệ\n", name)
+			return 2
+		}
 		if _, found, _ := idx.get(name); !found {
 			fmt.Fprintf(os.Stderr, "Chưa cài gói '%s'\n", name)
 			return 1

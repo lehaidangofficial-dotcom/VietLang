@@ -523,7 +523,7 @@ func guiWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 				}
 			}
 		case wmDrawItem:
-			drawWidget((*drawItemStruct)(unsafe.Pointer(lp)))
+			drawWidget((*drawItemStruct)(ptrAt(lp)))
 			return 1
 		case wmEraseBkgnd:
 			if w := gui.byHwnd[hwnd]; w != nil && w.kind == gdWindow {

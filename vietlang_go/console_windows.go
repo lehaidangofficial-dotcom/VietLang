@@ -16,3 +16,23 @@ func exclusiveConsole() bool {
 	r, _, _ := p.Call(uintptr(unsafe.Pointer(&list[0])), 2)
 	return r == 1
 }
+
+// hasConsole: chương trình có cửa sổ console để in ra không. Chương trình giao diện
+// đóng gói bằng --dong-goi (hệ con GUI) sẽ không có console.
+func hasConsole() bool {
+	k := syscall.NewLazyDLL("kernel32.dll")
+	r, _, _ := k.NewProc("GetConsoleWindow").Call()
+	return r != 0
+}
+
+// showErrorBox hiện hộp thông báo lỗi (dùng khi không có console để in lỗi).
+func showErrorBox(title, msg string) {
+	u := syscall.NewLazyDLL("user32.dll")
+	t, err1 := syscall.UTF16PtrFromString(title)
+	m, err2 := syscall.UTF16PtrFromString(msg)
+	if err1 != nil || err2 != nil {
+		return
+	}
+	const mbIconError = 0x10
+	u.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), mbIconError)
+}

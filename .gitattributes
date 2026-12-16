@@ -1,0 +1,5 @@
+# Kết quả mong đợi của bộ kiểm tra phải giữ xuống dòng kiểu LF trên mọi hệ điều hành,
+# nếu không Git trên Windows đổi sang CRLF và mọi kiểm tra báo LỖI.
+*.expected text eol=lf
+tests/baseline/*.out text eol=lf
+*.sh text eol=lf

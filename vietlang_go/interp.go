@@ -48,6 +48,9 @@ func newInterp() *Interp {
 	it.modules = map[string]*Module{}
 	it.astack = make([]Value, 4096)
 	installBuiltins(it)
+	if safeMode {
+		applySafeMode(it)
+	}
 	return it
 }
 
@@ -356,7 +359,11 @@ func (it *Interp) execClass(s *ClassDef, env *Env) {
 	for _, m := range s.methods {
 		ms[canon(m.name)] = &Func{name: m.name, params: m.params, body: m.body, env: env, mod: it.curMod, info: m.info}
 	}
-	env.setLocal(s.sym, &Class{name: s.name, parent: parent, methods: ms, it: it})
+	var fs []classField
+	for _, f := range s.fields {
+		fs = append(fs, classField{f, env, it.curMod})
+	}
+	env.setLocal(s.sym, &Class{name: s.name, parent: parent, methods: ms, it: it, fields: fs})
 }
 
 // ---------------------------------------------------------------- Mô đun
@@ -411,10 +418,12 @@ func (it *Interp) loadByPath(p string, line int) (*Module, string) {
 		}
 	}
 	st, err := os.Stat(full)
+	fromGoi := false
 	if err != nil || st.IsDir() {
 		if g := goiResolve(it.baseDir, p); g != "" {
 			full = g
 			st, err = os.Stat(full)
+			fromGoi = true
 		}
 	}
 	if err != nil || st.IsDir() {
@@ -427,12 +436,20 @@ func (it *Interp) loadByPath(p string, line int) (*Module, string) {
 	if abs, err := filepath.Abs(real); err == nil {
 		real = abs
 	}
+	if safeMode && !safeModuleOK(real) {
+		it.fail(line, "Chế độ an toàn: chỉ được nạp mô đun trong thư mục của chương trình, không được nạp '%s'", p)
+	}
 	if m, ok := it.modules[real]; ok {
 		return m, baseNoExt(filepath.Base(real))
 	}
 	data, err := os.ReadFile(real)
 	if err != nil {
 		it.fail(line, "Không đọc được file mô đun: %s", p)
+	}
+	if fromGoi {
+		if msg := goiVerify(full, data); msg != "" {
+			it.fail(line, "%s", msg)
+		}
 	}
 	src := decodeSource(data)
 	return it.loadModule(real, filepath.Base(real), src, filepath.Dir(real), line), baseNoExt(filepath.Base(real))
@@ -1303,8 +1320,27 @@ func (it *Interp) call(f Value, args []Value, line int) Value {
 	return nil
 }
 
+// initFields gán giá trị ban đầu cho thuộc tính khai báo trong thân lớp (lớp cha trước).
+func (it *Interp) initFields(cls *Class, obj *Object) {
+	if cls == nil {
+		return
+	}
+	it.initFields(cls.parent, obj)
+	for _, f := range cls.fields {
+		var v Value
+		if f.def.val != nil {
+			saved := it.curMod
+			it.curMod = f.mod
+			v = it.eval(f.def.val, f.env)
+			it.curMod = saved
+		}
+		obj.setAttr(f.def.name, v)
+	}
+}
+
 func (it *Interp) instantiate(cls *Class, args []Value, line int) Value {
 	obj := &Object{cls: cls, attrs: map[string]Value{}}
+	it.initFields(cls, obj)
 	if m, owner := cls.find("khởi_tạo"); m != nil {
 		it.callFunc(m, args, line, &Bound{m, obj, owner})
 	} else if len(args) > 0 {

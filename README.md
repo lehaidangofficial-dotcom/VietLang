@@ -65,7 +65,7 @@ Chạy xong chương trình thì cửa sổ tự hiện ra.
 
 ## Tải về và chạy
 
-1. Vào mục **Releases** của kho này, tải `vietlang-1.2-windows.zip` rồi giải nén.
+1. Vào mục **Releases** của kho này, tải file `vietlang-<phiên bản>-windows.zip` mới nhất rồi giải nén. Có thể so mã băm với file `SHA256SUMS.txt` đi kèm để chắc file không bị sửa.
 2. Mở CMD hoặc PowerShell trong thư mục đó và chạy:
 
 ```
@@ -74,6 +74,8 @@ vietlang                            gõ lệnh trực tiếp (thoát: :q)
 vietlang --dong-goi chuong_trinh.viet -o chuong_trinh.exe
                                     đóng gói thành .exe chạy độc lập
 vietlang --go-loi chuong_trinh.viet chạy từng bước để gỡ lỗi
+vietlang --an-toan chuong_trinh.viet
+                                    chạy mã chưa tin cậy: cấm ghi file, chạy lệnh, mạng, DLL
 vietlang --phien-ban                xem phiên bản
 ```
 
@@ -92,10 +94,11 @@ go build -trimpath -ldflags="-s -w" -o vietlang.exe .
 |---|---|
 | Biến, phép tính, số nguyên lớn không giới hạn, số thực | Có |
 | `nếu`, `khi`, `lặp`, `chọn / trường_hợp`, biểu thức `a nếu đk khác b` | Có |
-| Hàm, hàm vô danh, đệ quy, lớp, kế thừa | Có |
+| Hàm, hàm vô danh, đệ quy, lớp, kế thừa, thuộc tính khai báo trong `lớp` | Có |
 | Danh sách, từ điển, chuỗi, cắt `ds[1:3]`, chuỗi nhiều dòng | Có |
 | Gọi hàm kiểu phương thức `ds.độ_dài()`, `s.chữ_hoa()` | Có |
 | Bắt lỗi `thử … bắt … hết`, mô đun `nạp` | Có |
+| `x++` / `x--` | Có (dùng làm câu lệnh riêng) |
 | File văn bản và nhị phân, JSON, regex, base64, sha256 | Có |
 | Số cố định `nguyên32`, `thực32`… và mảng số liền khối | Có |
 | HTTP (máy khách + máy chủ web), TCP socket | Có |
@@ -103,12 +106,12 @@ go build -trimpath -ldflags="-s -w" -o vietlang.exe .
 | Luồng, kênh, khóa | Có (có khóa toàn cục giống Python) |
 | Gọi hàm trong DLL (FFI) | Có, chỉ Windows, tham số nguyên/con trỏ |
 | Giao diện cửa sổ: cửa sổ, nút, nhãn, ô nhập, màu, viền, sự kiện bấm | Có, chỉ Windows |
-| Đóng gói thành `.exe` chạy độc lập | Có |
+| Đóng gói thành `.exe` chạy độc lập | Có (app giao diện không hiện cửa sổ đen) |
+| Chế độ an toàn `--an-toan` cho mã chưa tin cậy | Có |
 | Trình gỡ lỗi từng bước | Có |
-| Quản lý gói (`--goi cai/ds/go`) | Có (chưa có kho gói chung) |
+| Quản lý gói (`--goi cai/ds/go`) | Có, chỉ qua https, kiểm mã băm khi nạp (chưa có kho gói chung) |
 | Tô màu cú pháp cho VS Code | Có (`cong_cu/vscode-vietlang`) |
 | Dịch ra mã máy (biên dịch thật) | **Chưa có.** Hiện là bộ thông dịch, tốc độ cỡ Python |
-| `++` / `--`, khai báo thuộc tính trong thân `lớp` | Chưa có |
 
 ## Tài liệu
 
@@ -130,7 +133,11 @@ cd vietlang_go && go build -o ../vietlang_test.exe . && cd ..
 sh tests/chay_kiem_tra.sh ./vietlang_test.exe
 ```
 
-Mọi dòng phải báo `OK`. Tính năng mới nên có file kiểm tra `tests/tN_ten.viet` kèm kết quả mong đợi `tests/tN_ten.expected`.
+Mọi dòng phải báo `OK` (file chỉ chạy trên Windows sẽ báo `BỎ QUA` khi chạy trên Linux/macOS). Thêm `cd vietlang_go && go vet ./... && go test ./...`. Mỗi Pull Request được GitHub tự kiểm tra trên Windows và Linux. Tính năng mới nên có file kiểm tra `tests/tN_ten.viet` kèm kết quả mong đợi `tests/tN_ten.expected`.
+
+## Bảo mật
+
+Thấy lỗ hổng bảo mật thì **đừng** mở Issue công khai. Xem cách báo riêng trong [`SECURITY.md`](SECURITY.md).
 
 ## Ủng hộ tác giả
 

@@ -1,0 +1,36 @@
+# Kiểm tra VietLang 1.3: ++ / --, thuộc tính trong lớp, cấu trúc vòng
+đặt x = 5
+x++
+x++   # tăng tiếp
+x--
+in(x)
+đặt ds = [1, 2]
+ds[1]++
+in(ds, 5--3)
+
+lớp Đếm
+    đặt n = 0
+    đặt lịch_sử = []
+    hàm tăng()
+        này.n++
+        thêm(này.lịch_sử, này.n)
+    hết
+hết
+đặt a = Đếm()
+đặt b = Đếm()
+a.tăng()
+a.tăng()
+b.tăng()
+in(a.n, a.lịch_sử, b.n, b.lịch_sử)
+
+đặt vòng = [1]
+thêm(vòng, vòng)
+in(vòng)
+đặt tđ = {}
+tđ["mình"] = tđ
+in(tđ, vòng == vòng)
+thử
+    json_ghi(vòng)
+bắt lỗi
+    in("json:", lỗi)
+hết

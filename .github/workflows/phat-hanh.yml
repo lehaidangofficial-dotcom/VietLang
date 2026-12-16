@@ -1,0 +1,57 @@
+# Chỉ chạy khi chủ kho đẩy thẻ phiên bản (ví dụ v1.3).
+# Tạo bản phát hành NHÁP: chủ kho xem lại rồi tự bấm Publish trên GitHub.
+name: Phát hành
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  dong-goi:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: vietlang_go/go.mod
+          cache: false
+      - name: Biên dịch và kiểm tra
+        shell: bash
+        run: |
+          cd vietlang_go
+          go vet ./...
+          go test -count=1 ./...
+          go build -trimpath -ldflags="-s -w" -o ../vietlang.exe .
+          cd ..
+          sh tests/chay_kiem_tra.sh ./vietlang.exe
+      - name: Đóng gói zip + mã băm
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          ten="vietlang-${TAG#v}-windows"
+          mkdir -p "dist/$ten"
+          cp -r vietlang.exe README.md LICENSE SECURITY.md HUONG_DAN.txt DacTa_VietLang.md vi_du cong_cu "dist/$ten/"
+          cd dist
+          7z a -tzip "$ten.zip" "$ten" > /dev/null
+          sha256sum "$ten.zip" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+      - name: Tạo bản phát hành nháp
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/*.zip dist/SHA256SUMS.txt --draft --verify-tag --title "VietLang ${TAG#v}" --generate-notes --repo "$GITHUB_REPOSITORY"
