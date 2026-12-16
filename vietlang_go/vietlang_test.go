@@ -214,7 +214,8 @@ func TestSafeMode(t *testing.T) {
 }
 
 func TestGoiVerify(t *testing.T) {
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "goi") // gói luôn nằm trong thư mục "goi"
+	os.MkdirAll(dir, 0o755)
 	p := filepath.Join(dir, "goi_thu.viet")
 	data := []byte("in(1)\n")
 	os.WriteFile(p, data, 0o644)

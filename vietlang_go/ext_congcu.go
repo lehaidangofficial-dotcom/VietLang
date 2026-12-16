@@ -301,7 +301,16 @@ func goiFetch(src string) ([]byte, error) {
 // Trả về thông báo lỗi, hoặc "" nếu không sao (hoặc gói không có trong goi.json).
 func goiVerify(path string, data []byte) string {
 	name := baseNoExt(filepath.Base(path))
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(path), "goi.json"))
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return ""
+	}
+	// Chỉ đọc goi.json nằm ngay trong thư mục "goi" chứa gói (đường dẫn đã chuẩn hóa, không còn "..").
+	dir := filepath.Dir(abs)
+	if strings.Contains(dir, "..") || filepath.Base(dir) != goiDir {
+		return ""
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "goi.json"))
 	if err != nil {
 		return ""
 	}

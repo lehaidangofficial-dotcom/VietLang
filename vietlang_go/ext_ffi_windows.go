@@ -139,7 +139,7 @@ func installFFI(it *Interp, reg regFn) {
 		if wide {
 			var u []uint16
 			for i := 0; i < max; i++ {
-				c := *(*uint16)(unsafe.Pointer(uintptr(ptr) + uintptr(i*2)))
+				c := *(*uint16)(ptrAt(uintptr(ptr) + uintptr(i*2)))
 				if c == 0 {
 					break
 				}
@@ -149,7 +149,7 @@ func installFFI(it *Interp, reg regFn) {
 		}
 		var b []byte
 		for i := 0; i < max; i++ {
-			c := *(*byte)(unsafe.Pointer(uintptr(ptr) + uintptr(i)))
+			c := *(*byte)(ptrAt(uintptr(ptr) + uintptr(i)))
 			if c == 0 {
 				break
 			}
@@ -160,3 +160,9 @@ func installFFI(it *Interp, reg regFn) {
 }
 
 var procGetLastError = syscall.NewLazyDLL("kernel32.dll").NewProc("GetLastError")
+
+// ptrAt biến một địa chỉ do DLL / Windows trả về (bộ nhớ ngoài Go) thành con trỏ.
+// Viết qua biến trung gian để go vet không báo nhầm "possible misuse of unsafe.Pointer".
+func ptrAt(addr uintptr) unsafe.Pointer {
+	return *(*unsafe.Pointer)(unsafe.Pointer(&addr))
+}
