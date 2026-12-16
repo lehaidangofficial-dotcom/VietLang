@@ -160,6 +160,14 @@ type ClassDef struct {
 	parent  Expr
 	methods []MethodDef
 	sym     Sym
+	fields  []FieldDef
+}
+
+// FieldDef: thuộc tính khai báo trong thân lớp: đặt tên = giá_trị
+type FieldDef struct {
+	line int
+	name string
+	val  Expr // nil: giá trị rỗng
 }
 type Import struct {
 	line  int
@@ -172,7 +180,21 @@ type Parser struct {
 	t     []Token
 	p     int
 	depth int // >0: đang trong ( [ { nên bỏ qua xuống dòng
+	nest  int // độ lồng nhau hiện tại của biểu thức / câu lệnh
 }
+
+// maxNest giới hạn độ lồng nhau khi phân tích cú pháp. Mã lồng quá sâu (ví dụ
+// hàng trăm nghìn dấu '[') sẽ báo lỗi tiếng Việt thay vì làm tràn ngăn xếp và sập chương trình.
+const maxNest = 1500
+
+func (ps *Parser) enter() {
+	ps.nest++
+	if ps.nest > maxNest {
+		ps.fail(fmt.Sprintf("Mã lồng nhau quá sâu (hơn %d tầng)", maxNest), nil)
+	}
+}
+
+func (ps *Parser) leave() { ps.nest-- }
 
 func isEndKw(s string) bool {
 	return s == "hết" || s == "khác" || s == "bắt" || s == "trường_hợp"
@@ -349,6 +371,8 @@ func (ps *Parser) block(top bool) []Stmt {
 
 // ---- câu lệnh ----
 func (ps *Parser) statement() Stmt {
+	ps.enter()
+	defer ps.leave()
 	if s := ps.guiStatement(); s != nil {
 		return s
 	}
@@ -412,6 +436,7 @@ func (ps *Parser) statement() Stmt {
 				parent = ps.expr()
 			}
 			var methods []MethodDef
+			var fields []FieldDef
 			for {
 				ps.skipSep()
 				if ps.isKw("hết") {
@@ -424,12 +449,23 @@ func (ps *Parser) statement() Stmt {
 					params := ps.params()
 					mbody := ps.funcBody()
 					methods = append(methods, MethodDef{mname, params, mbody, newFnInfo(params, mbody)})
+				} else if ps.isKw("đặt") {
+					// thuộc tính có giá trị ban đầu: mỗi đối tượng mới nhận một bản riêng
+					fline := ps.next().line
+					fname := ps.expectId("thuộc tính sau 'đặt'")
+					var fval Expr
+					if ps.isOp("=") {
+						ps.next()
+						ps.skipNl()
+						fval = ps.expr()
+					}
+					fields = append(fields, FieldDef{fline, fname, fval})
 				} else {
-					ps.fail(fmt.Sprintf("Trong 'lớp' chỉ được khai báo hàm (hàm tên(...) ... hết), nhưng gặp %s",
+					ps.fail(fmt.Sprintf("Trong 'lớp' chỉ được khai báo hàm (hàm tên(...) ... hết) hoặc thuộc tính (đặt tên = giá_trị), nhưng gặp %s",
 						ps.desc(ps.peek())), nil)
 				}
 			}
-			return &ClassDef{line, name, parent, methods, symOf(name)}
+			return &ClassDef{line, name, parent, methods, symOf(name), fields}
 		case "chọn":
 			ps.next()
 			return ps.switchStmt(line)
@@ -475,6 +511,16 @@ func (ps *Parser) statement() Stmt {
 				rhs = &Bin{line, opByText[opText[:len(opText)-1]], e, rhs}
 			}
 			return &Assign{line, e, rhs}
+		case "++", "--":
+			// x++ / x-- : viết tắt của x += 1 / x -= 1
+			switch e.(type) {
+			case *Var, *Index, *Dot:
+			default:
+				ps.fail(fmt.Sprintf("Chỉ dùng '%s' sau một biến, phần tử hoặc thuộc tính", tok.s), tok)
+			}
+			op := opByText[tok.s[:1]]
+			ps.next()
+			return &Assign{line, e, &Bin{line, op, e, &Lit{line, int64(1)}}}
 		}
 	}
 	return &ExprStmt{line, e}
@@ -559,6 +605,8 @@ func (ps *Parser) funcBody() []Stmt {
 
 // ---- biểu thức (độ ưu tiên từ thấp đến cao) ----
 func (ps *Parser) expr() Expr {
+	ps.enter()
+	defer ps.leave()
 	e := ps.or()
 	// Biểu thức điều kiện: a nếu điều_kiện khác b
 	if ps.isKw("nếu") {
@@ -594,6 +642,8 @@ func (ps *Parser) and() Expr {
 func (ps *Parser) not() Expr {
 	if ps.isKw("không") {
 		line := ps.next().line
+		ps.enter()
+		defer ps.leave()
 		return &Not{line, ps.not()}
 	}
 	return ps.comp()
@@ -642,10 +692,14 @@ func (ps *Parser) mul() Expr {
 func (ps *Parser) unary() Expr {
 	if ps.isOp("-") {
 		t := ps.next()
+		ps.enter()
+		defer ps.leave()
 		return &Neg{t.line, ps.unary()}
 	}
 	if ps.isOp("+") {
 		ps.next()
+		ps.enter()
+		defer ps.leave()
 		return ps.unary()
 	}
 	return ps.power()

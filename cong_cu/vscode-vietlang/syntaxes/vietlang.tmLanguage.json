@@ -16,6 +16,9 @@
       "include": "#number"
     },
     {
+      "include": "#gui"
+    },
+    {
       "include": "#fundef"
     },
     {
@@ -117,17 +120,67 @@
         },
         {
           "name": "variable.language.vietlang",
-          "match": "(?<![\\p{L}\\p{N}_])(?:cha|đây|day)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{N}_])(?:cha|này|nay)(?![\\p{L}\\p{N}_])"
         }
       ]
     },
     "builtin": {
       "name": "support.function.builtin.vietlang",
-      "match": "(?<![\\p{L}\\p{N}_])(?:utf16_thanh_chuoi|doc_chuoi_con_tro|đọc_chuỗi_con_trỏ|utf16_thành_chuỗi|regex_tìm_tất_cả|regex_tim_tat_ca|byte_thành_chuỗi|byte_thanh_chuoi|chon_ngau_nhien|thành_danh_sách|biến_môi_trường|bien_moi_truong|bo_khoang_trang|bỏ_khoảng_trắng|chọn_ngẫu_nhiên|thanh_danh_sach|danh_sach_file|danh_sách_file|base64_giải_mã|base64_giai_ma|tcp_nhan_dong|mảng_sao_chép|ket_thuc_bang|base64_mã_hóa|base64_ma_hoa|tcp_chấp_nhận|kết_thúc_bằng|mang_sao_chep|tcp_nhận_dòng|tcp_lang_nghe|tcp_lắng_nghe|them_vao_file|thêm_vào_file|tcp_chap_nhan|http_phục_vụ|kênh_đã_đóng|máy_chủ_http|http_yêu_cầu|file_ton_tai|bắt_đầu_bằng|bat_dau_bang|sắp_xếp_theo|loi_he_thong|dung_may_chu|dừng_máy_chủ|may_chu_http|http_phuc_vu|lỗi_hệ_thống|http_yeu_cau|file_tồn_tại|kenh_da_dong|sap_xep_theo|tao_thu_muc|byte_doc_so|tcp_ket_noi|byte_ghi_so|tạo_thư_mục|byte_ghi_số|giai_ma_url|byte_đọc_số|giải_mã_url|tcp_kết_nối|regex_nhóm|băm_sha256|ngau_nhien|khóa_luồng|regex_khớp|regex_nhom|chữ_thường|số_lõi_cpu|so_loi_cpu|ngẫu_nhiên|chu_thuong|regex_tách|khoa_luong|regex_thay|regex_tach|ma_hoa_url|bam_sha256|mã_hóa_url|regex_khop|thời_gian|dong_kenh|kieu_mang|đóng_kênh|thuoc_lop|dinh_dang|định_dạng|thuộc_lớp|kiểu_mảng|mang_dien|regex_tìm|tuyet_doi|xong_chưa|tuyệt_đối|mảng_điền|thoi_gian|xong_chua|chạy_lệnh|chay_lenh|regex_tim|ngày_giờ|doc_file|lam_tron|đọc_byte|nha_khoa|tcp_đóng|http_gui|json_doc|đọc_file|tcp_nhận|doc_byte|xoa_khoa|http_lay|ghi_byte|dừng_hẳn|xóa_file|lon_nhat|với_khóa|lớn_nhất|cổng_của|http_lấy|voi_khoa|làm_tròn|json_đọc|tcp_nhan|json_ghi|xoa_file|http_gửi|nhả_khóa|giu_khoa|tcp_dong|nho_nhat|xóa_khóa|nhỏ_nhất|dung_han|cong_cua|ghi_file|ngay_gio|giữ_khóa|gia_tri|tcp_gui|mang_so|chữ_hoa|rut_gon|goi_dll|băm_md5|mảng_số|gọi_dll|sắp_xếp|tcp_gửi|chu_hoa|rút_gọn|nap_dll|sap_xep|bam_md5|nạp_dll|giá_trị|doi_so|lay_ra|anh_xa|đối_số|ánh_xạ|lấy_ra|độ_dài|do_dai|chuỗi|luồng|chuoi|luong|khoa|tach|nhận|loại|khóa|tran|them|chua|tổng|nhap|viết|tong|viet|thay|chèn|nhan|trần|chứa|kenh|tách|thêm|chen|loai|nhập|kênh|tìm|sàn|noi|căn|ngu|gui|nối|log|lọc|cos|gửi|đếm|sin|chờ|lỗi|đảo|cat|dem|dao|cho|loc|ngủ|dải|dai|can|san|loi|tan|cắt|tim|so|số|in)(?![\\p{L}\\p{N}_])(?=\\s*\\()"
+      "match": "(?<![\\p{L}\\p{N}_])(?:doc_chuoi_con_tro|utf16_thanh_chuoi|utf16_thành_chuỗi|đọc_chuỗi_con_trỏ|byte_thanh_chuoi|byte_thành_chuỗi|regex_tim_tat_ca|regex_tìm_tất_cả|bien_moi_truong|biến_môi_trường|bo_khoang_trang|bỏ_khoảng_trắng|chon_ngau_nhien|chọn_ngẫu_nhiên|thanh_danh_sach|thành_danh_sách|base64_giai_ma|base64_giải_mã|chay_giao_dien|chạy_giao_diện|danh_sach_file|danh_sách_file|base64_ma_hoa|base64_mã_hóa|dung_am_thanh|dừng_âm_thanh|ket_thuc_bang|kết_thúc_bằng|mang_sao_chep|mảng_sao_chép|phat_am_thanh|phát_âm_thanh|tcp_chap_nhan|tcp_chấp_nhận|tcp_lang_nghe|tcp_lắng_nghe|tcp_nhan_dong|tcp_nhận_dòng|them_vao_file|thêm_vào_file|bat_dau_bang|bắt_đầu_bằng|dung_may_chu|dừng_máy_chủ|file_ton_tai|file_tồn_tại|hoi_co_khong|http_phuc_vu|http_phục_vụ|http_yeu_cau|http_yêu_cầu|hỏi_có_không|kenh_da_dong|kênh_đã_đóng|loi_he_thong|lỗi_hệ_thống|may_chu_http|máy_chủ_http|sap_xep_theo|sắp_xếp_theo|byte_doc_so|byte_ghi_so|byte_ghi_số|byte_đọc_số|chup_cua_so|chụp_cửa_sổ|dat_mau_chu|dong_cua_so|giai_ma_url|giải_mã_url|huy_hen_gio|hủy_hẹn_giờ|tao_thu_muc|tcp_ket_noi|tcp_kết_nối|tạo_thư_mục|đóng_cửa_sổ|đặt_màu_chữ|bam_sha256|băm_sha256|chu_thuong|chữ_thường|dat_co_chu|dat_vi_tri|khoa_luong|khóa_luồng|ma_hoa_url|mã_hóa_url|ngau_nhien|ngẫu_nhiên|regex_khop|regex_khớp|regex_nhom|regex_nhóm|regex_tach|regex_thay|regex_tách|so_loi_cpu|số_lõi_cpu|đặt_cỡ_chữ|đặt_vị_trí|chay_lenh|chạy_lệnh|dinh_dang|dong_kenh|hop_thoai|hộp_thoại|kieu_mang|kiểu_mảng|mang_dien|mảng_điền|regex_tim|regex_tìm|thoi_gian|thuoc_lop|thuộc_lớp|thời_gian|tuyet_doi|tuyệt_đối|xong_chua|xong_chưa|đóng_kênh|định_dạng|cong_cua|cổng_của|dat_vien|doc_byte|doc_file|dung_han|dừng_hẳn|ghi_byte|ghi_file|giu_khoa|giữ_khóa|http_gui|http_gửi|http_lay|http_lấy|json_doc|json_ghi|json_đọc|lam_tron|lon_nhat|làm_tròn|lớn_nhất|ngay_gio|ngày_giờ|nha_khoa|nhan_chu|nho_nhat|nhãn_chữ|nhả_khóa|nhỏ_nhất|tcp_dong|tcp_nhan|tcp_nhận|tcp_đóng|voi_khoa|với_khóa|xoa_file|xoa_khoa|xóa_file|xóa_khóa|đặt_viền|đọc_byte|đọc_file|bam_md5|băm_md5|chu_hoa|chữ_hoa|dat_chu|dat_mau|gia_tri|giá_trị|goi_dll|gọi_dll|hen_gio|hẹn_giờ|khi_bam|khi_bấm|lay_chu|lấy_chữ|mang_so|mảng_số|nap_dll|nạp_dll|rut_gon|rút_gọn|sap_xep|sắp_xếp|tcp_gui|tcp_gửi|đặt_chữ|đặt_màu|anh_xa|cua_so|cửa_sổ|dat_co|do_dai|doi_so|lay_ra|lấy_ra|o_nhap|ánh_xạ|ô_nhập|đặt_cỡ|đối_số|độ_dài|chuoi|chuỗi|luong|luồng|chen|chua|chèn|chứa|hien|hiện|kenh|khoa|khóa|kênh|loai|loại|nhan|nhap|nhận|nhập|tach|thay|them|thêm|tong|tran|trần|tách|tổng|viet|viết|bam|bấm|can|cat|cho|chờ|cos|căn|cắt|dai|dao|dem|dải|gui|gửi|loc|log|loi|lọc|lỗi|ngu|ngủ|noi|nut|nút|nối|san|sin|sàn|tan|tim|tìm|đảo|đếm|an|in|so|số|ẩn)(?![\\p{L}\\p{N}_])(?=\\s*\\()"
     },
     "operator": {
       "name": "keyword.operator.vietlang",
-      "match": "\\*\\*|//|==|!=|<=|>=|\\+=|-=|\\*=|/=|%=|[-+*/%<>=]"
+      "match": "\\+\\+|--|\\*\\*|//|==|!=|<=|>=|\\+=|-=|\\*=|/=|%=|[-+*/%<>=]"
+    },
+    "gui": {
+      "patterns": [
+        {
+          "name": "meta.gui.create.vietlang",
+          "begin": "^\\s*(?<![\\p{L}\\p{N}_])(tạo|tao)\\s+((?:cửa[ _]sổ|cua[ _]so|ô[ _]nhập|o[ _]nhap|nút|nut|nhãn|nhan))(?![\\p{L}\\p{N}_])",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.other.gui.vietlang"
+            },
+            "2": {
+              "name": "entity.name.type.gui.vietlang"
+            }
+          },
+          "end": "$",
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#string"
+            },
+            {
+              "include": "#number"
+            },
+            {
+              "name": "keyword.other.gui.vietlang",
+              "match": "(?<![\\p{L}\\p{N}_])(?:cỡ[ _]chữ|co[ _]chu|bên[ _]cạnh|ben[ _]canh|màu|mau|chữ|chu|viền|vien|dày|day|rộng|rong|cao|tại|tai|là|la)(?![\\p{L}\\p{N}_])"
+            },
+            {
+              "name": "constant.other.color.vietlang",
+              "match": "(?<![\\p{L}\\p{N}_])(?:xanh[ _]duong|xanh[ _]dương|xanh[ _]ngọc|xanh[ _]ngoc|xanh[ _]la|xanh[ _]lá|trắng|trang|hong|hồng|vang|xanh|vàng|bạc|đen|den|tim|bac|xam|xám|tím|cam|nâu|nau|la|do|lá|đỏ)(?:[ _](?:nhạt|nhat|đậm|dam))?(?![\\p{L}\\p{N}_])"
+            }
+          ]
+        },
+        {
+          "match": "^\\s*(?<![\\p{L}\\p{N}_])(khi)\\s+(bấm|bam)\\s+((?:cửa[ _]sổ|cua[ _]so|ô[ _]nhập|o[ _]nhap|nút|nut|nhãn|nhan))(?![\\p{L}\\p{N}_])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.vietlang"
+            },
+            "2": {
+              "name": "keyword.other.gui.vietlang"
+            },
+            "3": {
+              "name": "entity.name.type.gui.vietlang"
+            }
+          }
+        }
+      ]
     }
   }
 }

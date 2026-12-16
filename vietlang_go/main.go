@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 )
 
-const version = "1.2"
+const version = "1.3"
 
 const author = "Lê Hải Đăng"
 
@@ -108,18 +108,38 @@ func beginRun(it *Interp) {
 func endRun() { atomic.StoreInt32(&running, 0) }
 
 // ---------------------------------------------------------------- Báo lỗi
+// errorBoxMode: chương trình đóng gói chạy không có console (ứng dụng giao diện):
+// lỗi được hiện bằng hộp thông báo thay vì in ra màn hình đen.
+var errorBoxMode bool
+
 func baoLoi(e *VietError, src string) {
 	flushOut()
-	fmt.Fprintln(os.Stderr, e.Error())
+	var sb strings.Builder
+	sb.WriteString(e.Error())
+	sb.WriteByte('\n')
 	if e.Src != "" {
 		src = e.Src
 	}
 	if src != "" && e.Line > 0 {
 		lines := strings.Split(src, "\n")
 		if e.Line >= 1 && e.Line <= len(lines) {
-			fmt.Fprintf(os.Stderr, "   %d | %s\n", e.Line, strings.TrimSpace(lines[e.Line-1]))
+			fmt.Fprintf(&sb, "   %d | %s\n", e.Line, shortLine(strings.TrimSpace(lines[e.Line-1])))
 		}
 	}
+	fmt.Fprint(os.Stderr, sb.String())
+	if errorBoxMode {
+		showErrorBox("VietLang - Lỗi", sb.String())
+	}
+}
+
+// shortLine cắt dòng mã quá dài khi báo lỗi (tránh in ra hàng trăm KB).
+func shortLine(s string) string {
+	const max = 160
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max]) + " …"
 }
 
 // ---------------------------------------------------------------- Chạy chương trình
@@ -161,6 +181,9 @@ func chayFile(p string, argv []string) int {
 	abs, err := filepath.Abs(p)
 	if err != nil {
 		abs = p
+	}
+	if safeMode {
+		setSafeRoot(filepath.Dir(abs))
 	}
 	return chayNguon(decodeSource(data), filepath.Dir(abs), argv, nil)
 }
@@ -431,16 +454,22 @@ func collectImports(stmts []Stmt, add func(line int, p string, literal bool)) {
 
 func dongGoi(args []string) int {
 	script, out := "", ""
+	consoleMode := "" // "": tự chọn; "gui": không có console; "console": luôn có console
 	for i := 0; i < len(args); i++ {
-		if args[i] == "-o" && i+1 < len(args) {
+		switch {
+		case args[i] == "-o" && i+1 < len(args):
 			out = args[i+1]
 			i++
-		} else if script == "" {
+		case args[i] == "--giao-dien" || args[i] == "--giao-diện" || args[i] == "--khong-console" || args[i] == "--không-console":
+			consoleMode = "gui"
+		case args[i] == "--console":
+			consoleMode = "console"
+		case script == "":
 			script = args[i]
 		}
 	}
 	if script == "" {
-		fmt.Fprintln(os.Stderr, "Cách dùng: vietlang --dong-goi chuong_trinh.viet [-o ten_file.exe]")
+		fmt.Fprintln(os.Stderr, "Cách dùng: vietlang --dong-goi chuong_trinh.viet [-o ten_file.exe] [--giao-dien | --console]")
 		return 2
 	}
 	mainAbs, err := filepath.Abs(script)
@@ -454,6 +483,7 @@ func dongGoi(args []string) int {
 	}
 	mainDir := filepath.Dir(mainAbs)
 	files := []packFile{{"__main__", mainData}}
+	gui := usesGUI(decodeSource(mainData))
 	seen := map[string]bool{mainAbs: true}
 	type item struct {
 		abs  string
@@ -502,6 +532,7 @@ func dongGoi(args []string) int {
 				return
 			}
 			files = append(files, packFile{filepath.ToSlash(rel), data})
+			gui = gui || usesGUI(decodeSource(data))
 			queue = append(queue, item{abs, data})
 		})
 	}
@@ -518,6 +549,20 @@ func dongGoi(args []string) int {
 		return 1
 	}
 	base, _ := splitPayload(self)
+	switch consoleMode {
+	case "gui":
+		gui = true
+	case "console":
+		gui = false
+	}
+	if isPE(base) {
+		base = append([]byte(nil), base...)
+		if !setPESubsystem(base, gui) {
+			fmt.Fprintln(os.Stderr, "Cảnh báo: không đặt được kiểu cửa sổ cho file .exe")
+		} else if gui {
+			fmt.Println("Chương trình có giao diện: file .exe sẽ chạy không hiện cửa sổ đen (dùng --console nếu muốn giữ).")
+		}
+	}
 	archive := encodeArchive(files)
 	var trailer [16]byte
 	binary.LittleEndian.PutUint64(trailer[:8], uint64(len(archive)))
@@ -534,6 +579,61 @@ func dongGoi(args []string) int {
 	return 0
 }
 
+// ---------------------------------------------------------------- Kiểu cửa sổ của file .exe
+func isPE(b []byte) bool { return len(b) > 0x40 && b[0] == 'M' && b[1] == 'Z' }
+
+// setPESubsystem đặt hệ con của file .exe Windows: GUI (không mở console) hoặc console.
+// Trường Subsystem nằm ở vị trí 68 của Optional Header, giống nhau cho PE32 và PE32+.
+func setPESubsystem(b []byte, gui bool) bool {
+	if !isPE(b) {
+		return false
+	}
+	pe := int(binary.LittleEndian.Uint32(b[0x3c:]))
+	if pe < 0 || pe+24+70 > len(b) || string(b[pe:pe+4]) != "PE\x00\x00" {
+		return false
+	}
+	opt := pe + 24
+	magic := binary.LittleEndian.Uint16(b[opt:])
+	if magic != 0x10b && magic != 0x20b {
+		return false
+	}
+	var v uint16 = 3 // IMAGE_SUBSYSTEM_WINDOWS_CUI
+	if gui {
+		v = 2 // IMAGE_SUBSYSTEM_WINDOWS_GUI
+	}
+	binary.LittleEndian.PutUint16(b[opt+68:], v)
+	return true
+}
+
+// usesGUI: chương trình có dùng giao diện cửa sổ không (để tự ẩn cửa sổ console khi đóng gói).
+func usesGUI(src string) (yes bool) {
+	defer func() {
+		if recover() != nil {
+			yes = false
+		}
+	}()
+	toks := lex(src)
+	guiNames := map[string]bool{"cua_so": true, "_gd_tao": true, "_gd_tim": true, "khi_bam": true,
+		"chay_giao_dien": true, "hop_thoai": true, "hoi_co_khong": true}
+	for i := range toks {
+		w := normWord(&toks[i])
+		if guiNames[w] {
+			return true
+		}
+		if w == "tao" && i+1 < len(toks) {
+			a := normWord(&toks[i+1])
+			b := ""
+			if i+2 < len(toks) {
+				b = normWord(&toks[i+2])
+			}
+			if (a == "cua" && b == "so") || a == "nut" || a == "nhan" || (a == "o" && b == "nhap") || a == "o_nhap" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // ---------------------------------------------------------------- Dòng lệnh
 const helpText = `VietLang %s - ngôn ngữ lập trình tiếng Việt (tác giả: Lê Hải Đăng)
 
@@ -541,9 +641,12 @@ Cách dùng:
   vietlang                              mở REPL (gõ lệnh trực tiếp)
   vietlang file.viet [đối số...]        chạy một file
   vietlang -c "in(1 + 2)"               chạy một đoạn mã
-  vietlang --dong-goi file.viet [-o tên.exe]
+  vietlang --dong-goi file.viet [-o tên.exe] [--giao-dien | --console]
                                         đóng gói chương trình thành một file .exe chạy độc lập
+                                        (chương trình có giao diện tự chạy không hiện cửa sổ đen)
   vietlang --go-loi file.viet           chạy từng bước để gỡ lỗi (điểm dừng, xem biến)
+  vietlang --an-toan file.viet          chạy mã chưa tin cậy ở chế độ an toàn: cấm ghi/xóa file,
+                                        chạy lệnh, mạng, DLL; chỉ đọc file trong thư mục chương trình
   vietlang --goi cai|go|ds|cap_nhat     quản lý gói (thư viện .viet trong thư mục goi/)
   vietlang -h | -v | --phien-ban        trợ giúp | phiên bản
 `
@@ -560,6 +663,9 @@ func run() (code int) {
 		if r := recover(); r != nil {
 			flushOut()
 			fmt.Fprintf(os.Stderr, "Lỗi nội bộ của VietLang: %v\n", r)
+			if errorBoxMode {
+				showErrorBox("VietLang - Lỗi", fmt.Sprintf("Lỗi nội bộ của VietLang: %v", r))
+			}
 			code = 3
 		}
 	}()
@@ -569,11 +675,18 @@ func run() (code int) {
 		for _, f := range files[1:] {
 			vfs[f.name] = decodeSource(f.data)
 		}
+		errorBoxMode = !hasConsole()
 		code = chayNguon(decodeSource(files[0].data), ".", os.Args[1:], vfs)
 		pauseIfDoubleClicked()
 		return code
 	}
 	args := os.Args[1:]
+	if len(args) > 0 && (args[0] == "--an-toan" || args[0] == "--an-toàn") {
+		safeMode = true
+		args = args[1:]
+		wd, _ := os.Getwd()
+		setSafeRoot(wd)
+	}
 	if len(args) > 0 {
 		switch args[0] {
 		case "-h", "--help", "/?":

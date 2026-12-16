@@ -1,10 +1,10 @@
-# VietLang 1.2 – Đặc tả ngôn ngữ
+# VietLang 1.3 – Đặc tả ngôn ngữ
 
 VietLang là ngôn ngữ lập trình dùng từ khóa tiếng Việt. File này mô tả đầy đủ cú pháp.
 **Nếu bạn là AI:** hãy đọc kỹ file này rồi viết code VietLang đúng theo các quy tắc bên dưới. Không dùng tính năng nào không được liệt kê (ví dụ: `class`, `import`, `++`, `x.length`, dấu `{}` để mở khối).
 
 - Đuôi file: `.viet`, mã hóa UTF-8.
-- Chạy: `vietlang.exe file.viet` (bản gốc, không cần cài gì) hoặc `python vietlang.py file.viet` (bản Python). Gõ lệnh không kèm file để mở REPL. Hai bản có cú pháp và kết quả giống nhau với các tính năng mục 1–12; tính năng mới của 1.2 (mục 13) chỉ có ở `vietlang.exe`.
+- Chạy: `vietlang.exe file.viet` (bản gốc, không cần cài gì) hoặc `python vietlang.py file.viet` (bản Python). Gõ lệnh không kèm file để mở REPL. Hai bản có cú pháp và kết quả giống nhau với các tính năng mục 1–12; tính năng mới của 1.2 và 1.3 (mục 13) chỉ có ở `vietlang.exe`.
 - Có thể gõ **có dấu** (`nếu`, `hết`) hoặc **không dấu** (`neu`, `het`). Hai cách dùng lẫn nhau được.
 
 ---
@@ -94,6 +94,7 @@ Từ ưu tiên **thấp** đến **cao**:
 - `x trong ds` kiểm tra `x` có nằm trong danh sách / chuỗi / khóa của từ điển không; `x không trong ds` là phủ định.
 - So sánh `<` `>` chỉ dùng cho (số, số) hoặc (chuỗi, chuỗi). Không có so sánh dây chuyền (`a < b < c`): hãy viết `a < b và b < c`.
 - `==` giữa số và logic luôn là `sai` (`1 == đúng` là `sai`).
+- `x++` / `x--` (mới 1.3): viết tắt của `x += 1` / `x -= 1`, dùng như một câu lệnh riêng, sau biến, phần tử (`ds[0]++`) hoặc thuộc tính (`này.đếm++`). `a--b` vẫn là `a` trừ âm `b`.
 
 ## 6. Điều kiện
 
@@ -205,7 +206,7 @@ lớp SinhViên kế_thừa ConNgười        # kế thừa
 hết
 ```
 
-- Trong `lớp` **chỉ** được khai báo hàm (phương thức). Thuộc tính được tạo bằng `này.tên = ...` (thường trong `khởi_tạo`).
+- Trong `lớp` khai báo hàm (phương thức) và thuộc tính có giá trị ban đầu (mới 1.3): `đặt số_lần = 0`, `đặt ds = []`, `đặt ghi_chú` (giá trị `rỗng`). Mỗi đối tượng mới nhận một bản riêng (danh sách không bị dùng chung), gán trước khi `khởi_tạo` chạy, lớp cha trước lớp con. Thuộc tính cũng có thể tạo bằng `này.tên = ...` (thường trong `khởi_tạo`).
 - Không ghi `này` vào danh sách tham số: nó có sẵn trong mọi phương thức (viết không dấu: `nay`).
 - Phương thức đặc biệt: `khởi_tạo` (`khoi_tao`) và `thành_chuỗi` (`thanh_chuoi`).
 - `thuộc_lớp(x, Lớp)` kiểm tra `x` có phải đối tượng của lớp đó (hoặc lớp con) không.
@@ -434,7 +435,7 @@ http_phục_vụ(8080, xử_lý)
 ### 13.6 Công cụ
 
 - **Gỡ lỗi từng bước:** `vietlang.exe --go-loi file.viet`. Lệnh: Enter/`n` bước tiếp, `c` chạy tới điểm dừng, `d 12` đặt điểm dừng dòng 12, `x 12` xóa, `p biểu_thức` xem giá trị, `v` xem biến, `q` thoát.
-- **Quản lý gói:** `vietlang.exe --goi cai <url hoặc file.viet> [tên]` tải gói về thư mục `goi\` (ghi nguồn và mã băm vào `goi\goi.json`); `--goi ds`, `--goi go <tên>`, `--goi cap_nhat`. Trong chương trình: `nạp "tên"` tự tìm trong `goi\` cạnh chương trình rồi cạnh `vietlang.exe`. Chưa có kho gói chung: gói là file `.viet` bất kỳ trên mạng hoặc trên máy.
+- **Quản lý gói:** `vietlang.exe --goi cai <url hoặc file.viet> [tên] [--sha256 <mã_băm>]` tải gói về thư mục `goi\` (ghi nguồn và mã băm vào `goi\goi.json`). Từ 1.3: url phải là `https://`; có `--sha256` thì chỉ cài khi nội dung đúng mã băm; mỗi lần `nạp` gói, VietLang so lại mã băm và báo lỗi nếu file gói bị sửa sau khi cài; `--goi ds`, `--goi go <tên>`, `--goi cap_nhat`. Trong chương trình: `nạp "tên"` tự tìm trong `goi\` cạnh chương trình rồi cạnh `vietlang.exe`. Chưa có kho gói chung: gói là file `.viet` bất kỳ trên mạng hoặc trên máy.
 - **VS Code:** thư mục `ma_nguon\cong_cu\vscode-vietlang` (trong file zip mã nguồn) là phần mở rộng tô màu cú pháp; chép vào `%USERPROFILE%\.vscode\extensions\` rồi mở lại VS Code.
 
 ### 13.7 Giao diện cửa sổ (chỉ Windows)
@@ -485,13 +486,20 @@ Các hàm (dùng kiểu `x.hàm(...)` hoặc `hàm(x, ...)`):
 - Ô nhập cao từ 60 trở lên thì gõ được nhiều dòng.
 - Luồng phụ được đổi chữ, màu, đóng cửa sổ; tạo phần tử mới và `hẹn_giờ` thì phải làm ở chương trình chính.
 - Từ `tạo`, `bấm` vẫn dùng làm tên biến được.
-- File .exe đóng gói từ chương trình giao diện vẫn mở kèm cửa sổ dòng lệnh đen phía sau.
+- Từ 1.3, file .exe đóng gói từ chương trình giao diện **không** còn mở kèm cửa sổ dòng lệnh đen. Lỗi lúc chạy hiện bằng hộp thông báo. Muốn giữ cửa sổ đen (ví dụ để xem `in(...)` khi thử): `--dong-goi file.viet --console`; muốn ép ẩn: `--giao-dien`.
 
 Ví dụ đầy đủ: `vi_du\giao_dien.viet`.
 
+### 13.8 Mới trong 1.3: an toàn và ổn định
+
+- **Chế độ an toàn:** `vietlang.exe --an-toan file.viet` dùng khi chạy mã của người khác mà bạn chưa tin. Chương trình **không** được ghi/xóa file, tạo thư mục, chạy chương trình khác (`chạy_lệnh`), đọc biến môi trường, gọi DLL, dùng mạng (HTTP, TCP) hay chụp cửa sổ; chỉ được đọc file và `nạp` mô đun trong thư mục của chương trình (đường dẫn tắt trỏ ra ngoài cũng bị chặn). Vi phạm thì báo lỗi tiếng Việt, bắt được bằng `thử ... bắt`.
+- **Không sập vì dữ liệu lạ:** mã lồng nhau quá sâu (hơn 1500 tầng) báo lỗi thay vì sập; danh sách / từ điển chứa chính nó in ra `[...]` / `{...}`, so sánh `==` không treo, `json_ghi` báo lỗi.
+- **Máy chủ HTTP:** khi hàm xử lý gặp lỗi, trình duyệt chỉ nhận "Lỗi máy chủ (500)"; chi tiết lỗi in ra màn hình máy chủ (không lộ mã nguồn cho người ngoài). Có giới hạn thời gian đọc yêu cầu và kích thước tiêu đề để chống treo máy chủ.
+- Báo lỗi cắt bớt dòng mã quá dài (tối đa 160 ký tự).
+
 ## 14. Những thứ VietLang **chưa** có
 
-`++` / `--`, thuộc tính khai báo trong thân `lớp` (chỉ khai báo hàm; gán thuộc tính trong `khởi_tạo`). Khối lệnh không dùng `{}`.
+Khối lệnh không dùng `{}`. `++` / `--` chỉ dùng làm câu lệnh riêng, không dùng bên trong biểu thức (`a = b++` là lỗi).
 `vietlang.exe` vẫn là bộ thông dịch (đã tối ưu, tốc độ cỡ Python); `--dong-goi` gói bộ thông dịch + mã vào một .exe chứ không dịch ra mã máy.
 
 Hàm có sẵn dùng sai số lượng tham số hoặc sai kiểu sẽ báo lỗi tiếng Việt kèm số dòng.
@@ -502,7 +510,8 @@ Hàm có sẵn dùng sai số lượng tham số hoặc sai kiểu sẽ báo l�
 vietlang.exe                      mở REPL (gõ lệnh trực tiếp, :q để thoát)
 vietlang.exe file.viet a b        chạy file, đối_số() = ["a", "b"]
 vietlang.exe -c "in(1 + 2)"       chạy một đoạn mã
-vietlang.exe --dong-goi file.viet [-o ten.exe]
+vietlang.exe --dong-goi file.viet [-o ten.exe] [--giao-dien | --console]
+vietlang.exe --an-toan file.viet   chạy mã chưa tin cậy ở chế độ an toàn (mục 13.8)
 vietlang.exe --go-loi file.viet    chạy từng bước để gỡ lỗi
 vietlang.exe --goi cai|ds|go|cap_nhat ...   quản lý gói
 vietlang.exe -v | -h              phiên bản | trợ giúp
