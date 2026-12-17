@@ -575,10 +575,11 @@ func (it *Interp) conTroC(v Value, wide bool, keep *[]interface{}, ten string) u
 		it.bfail("%s: muốn truyền hàm VietLang cho C, hãy bọc bằng gọi_lại(hàm, [kiểu tham số], kiểu trả về)", ten)
 	}
 	n := it.soNguyenC(v, ten)
-	if n > math.MaxUint {
+	p, ok := soThanhConTro(n)
+	if !ok {
 		it.bfail("%s: số %d quá lớn cho con trỏ", ten, n)
 	}
-	return uintptr(uint(n))
+	return p
 }
 
 // soNguyenCVua: số nguyên vừa với kiểu C rộng 'bit' bit (nhận cả dạng có dấu lẫn không dấu),
