@@ -19,6 +19,14 @@ DONG GOI THANH .EXE RIENG (chay tren may khac khong can vietlang.exe):
 
   vietlang.exe --dong-goi vi_du\vidu.viet -o vidu.exe
 
+MOI TRONG BAN 1.6 (xem muc 13.15, 13.16 trong DacTa_VietLang.md):
+
+  - Doi tuong, goi phuong thuc, tu dien khoa chuoi nhanh hon (goi phuong thuc
+    nhanh gap doi ban 1.5)
+  - Ham doc, ghi mang_so va doc danh sach so cung tu dich ra ma may:
+    nhanh hon ban 1.5 tu 10 den 70 lan. Ma cu khong phai sua.
+    Do toc do:                                 vietlang.exe vi_du\do_toc_do_mang.viet
+
 MOI TRONG BAN 1.5 (xem muc 13.3, 13.10 den 13.14 trong DacTa_VietLang.md):
 
   - kieu_liet_ke, khop ... truong_hop, Ket_qua (thanh_cong / that_bai), dau ? va ??, hang
