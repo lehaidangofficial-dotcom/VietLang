@@ -193,6 +193,9 @@ type Parser struct {
 	lastProp  bool
 	// mới (giai đoạn 3): tên biến kiểu của các hàm tổng quát đang đọc, trong cùng ở cuối
 	tvars [][]string
+	// mới (giai đoạn 4): ghi lại các khối lệnh (dòng mở, dòng đóng) cho --dinh-dang
+	ghiKhoi bool
+	khoi    [][2]int
 }
 
 // maxNest giới hạn độ lồng nhau khi phân tích cú pháp. Mã lồng quá sâu (ví dụ
@@ -382,6 +385,10 @@ func (ps *Parser) block(top bool) []Stmt {
 	saved := ps.depth
 	ps.depth = 0
 	var stmts []Stmt
+	moDong := -1
+	if ps.ghiKhoi && !top && ps.p > 0 {
+		moDong = ps.t[ps.p-1].line
+	}
 	for {
 		ps.skipSep()
 		tok := ps.peek()
@@ -392,9 +399,16 @@ func (ps *Parser) block(top bool) []Stmt {
 			break
 		}
 		if tok.kind == tKw && isEndKw(tok.s) {
+			if moDong >= 0 {
+				ps.khoi = append(ps.khoi, [2]int{moDong, tok.line})
+			}
 			break
 		}
+		dau := tok.line
 		stmts = append(stmts, ps.statement())
+		if ps.ghiKhoi {
+			ps.ghiVoKhoi(stmts[len(stmts)-1], dau)
+		}
 		tok = ps.peek()
 		ok := tok.kind == tNl || tok.kind == tEOF || (tok.kind == tOp && tok.s == ";") ||
 			(tok.kind == tKw && isEndKw(tok.s))

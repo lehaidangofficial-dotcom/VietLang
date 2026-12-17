@@ -231,6 +231,8 @@ func (k *ktBoKiem) cauLenh3(s Stmt, sc *ktPham) {
 		for _, m := range n.defaults {
 			k.thanHam(m.name, m.params, m.body, m.info, sc, true)
 		}
+	case *TestDef:
+		k.thanHam("kiểm_thử", nil, n.body, n.info, sc, false)
 	case *EnumDef:
 		for _, e := range n.ifaces {
 			k.bieuThuc(e, sc)

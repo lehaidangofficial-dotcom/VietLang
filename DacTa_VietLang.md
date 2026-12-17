@@ -683,6 +683,49 @@ ds.thêm(4)
 thêm(ds, "năm")      # lỗi trước khi chạy (hoặc khi chạy, nếu không biết trước kiểu)
 ```
 
+### 13.12 Kiểm thử, định dạng mã, dự án `vietlang.json` (mới, giai đoạn 4)
+
+Giống `#[test]`, `cargo test`, `cargo fmt` và `Cargo.toml` của Rust.
+
+**Khối kiểm thử** viết ngay trong file. Chạy bình thường thì bỏ qua; `--kiem-thu` mới chạy.
+```
+hàm cộng(a, b) trả về a + b hết
+
+kiểm_thử "cộng hai số"
+    khẳng_định_bằng(cộng(2, 3), 5)
+    khẳng_định(cộng(0, 0) == 0, "phải bằng 0")
+    khẳng_định_gần(0.1 + 0.2, 0.3)
+    khẳng_định_lỗi(hàm() trả về [1][5] hết, "chỉ số")
+hết
+```
+- `khẳng_định(đk, thông_báo?)`, `khẳng_định_bằng(a, b, thông_báo?)`, `khẳng_định_khác(a, b)`, `khẳng_định_gần(a, b, sai_số?)` (mặc định 1e-9), `khẳng_định_lỗi(hàm, chữ_cần_có?)` (hàm phải báo lỗi; trả về thông báo lỗi).
+- Mỗi kiểm thử chạy riêng: một cái lỗi không làm dừng các cái khác. Kiểm thử trả `thất_bại(...)` cũng tính là lỗi.
+
+```
+vietlang --kiem-thu                     chạy mọi kiểm thử trong thư mục hiện tại (và thư mục con)
+vietlang --kiem-thu a.viet thu_muc     chỉ các file / thư mục này
+vietlang --kiem-thu --loc cộng          chỉ kiểm thử có tên chứa "cộng"
+```
+In `ĐẠT` / `LỖI` (kèm dòng và lý do) cho từng kiểm thử; có lỗi thì mã thoát là 1.
+
+**Định dạng mã**: `vietlang --dinh-dang [file / thư mục]` sắp lề 4 dấu cách theo khối lệnh, bỏ dấu cách thừa cuối dòng, giữ nguyên chuỗi nhiều dòng, chú thích, kiểu xuống dòng (CRLF/LF) và BOM. Chỉ ghi lại khi mã sau khi sắp vẫn y hệt về nghĩa. `--dinh-dang --kiem` chỉ báo file nào chưa đúng định dạng (dùng trong CI), không sửa.
+
+**Dự án**:
+```
+vietlang --tao-du-an ten_du_an     tạo vietlang.json, chinh.viet, thu_vien.viet (có sẵn kiểm thử), .gitignore
+vietlang --chay                    cài thư viện còn thiếu rồi chạy file "chính"
+vietlang --goi cai <nguồn>         cài và ghi vào phụ_thuộc (kèm mã băm sha256 để khóa phiên bản)
+vietlang --goi cai                 cài lại đủ mọi thư viện trong vietlang.json
+vietlang --goi cap_nhat            cập nhật thư viện, ghi mã băm mới
+vietlang --goi go <tên>            gỡ và xóa khỏi vietlang.json
+```
+`vietlang.json`:
+```
+{ "tên": "ten_du_an", "phiên_bản": "0.1.0", "chính": "chinh.viet",
+  "phụ_thuộc": { "toan": { "nguồn": "https://...", "sha256": "..." } } }
+```
+Thư viện tải về có mã băm khác với file khóa thì dừng, không chạy.
+
 ## 14. Những thứ VietLang **chưa** có
 
 Khối lệnh không dùng `{}`. `++` / `--` chỉ dùng làm câu lệnh riêng, không dùng bên trong biểu thức (`a = b++` là lỗi).

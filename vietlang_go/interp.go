@@ -22,6 +22,9 @@ const (
 const maxCallDepth = 10000
 
 type Interp struct {
+	// giai đoạn 4: chế độ --kiem-thu và các khối kiểm_thử đã gặp
+	cheDoKiemThu  bool
+	dsKiemThu     []*kiemThuCa
 	root, globals *Env
 	depth         int
 	stop          int32

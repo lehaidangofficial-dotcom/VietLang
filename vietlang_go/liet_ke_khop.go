@@ -143,6 +143,10 @@ func (ps *Parser) cauLenhMoi() Stmt {
 			ps.next()
 			return ps.giaoDienDef(line)
 		}
+	case laTu(tok, "kiểm_thử"):
+		if st := ps.kiemThuDef(); st != nil {
+			return st
+		}
 	case laTu(tok, "khớp"):
 		if ps.laKhop() {
 			ps.next()

@@ -108,7 +108,7 @@
         },
         {
           "name": "storage.type.vietlang",
-          "match": "(?<![\\p{L}\\p{N}_])(?:kiểu_liệt_kê|kieu_liet_ke|giao_diện|giao_dien|thực_hiện|thuc_hien|kế_thừa|ke_thua|hằng|hang|ham|hàm|lop|dat|lớp|đặt)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{N}_])(?:kiểu_liệt_kê|kieu_liet_ke|kiểm_thử|kiem_thu|giao_diện|giao_dien|thực_hiện|thuc_hien|kế_thừa|ke_thua|hằng|hang|ham|hàm|lop|dat|lớp|đặt)(?![\\p{L}\\p{N}_])"
         },
         {
           "name": "constant.language.vietlang",
