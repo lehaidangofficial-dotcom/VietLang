@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"sync/atomic"
+)
 
 // ---------------------------------------------------------------- AST
 type Expr interface{}
@@ -85,6 +88,9 @@ type Dot struct {
 	obj  Expr
 	name string
 	sym  Sym
+	// giai đoạn 8: bộ nhớ đệm tại chỗ cho đọc / gán thuộc tính đối tượng (hinh_dang.go)
+	icDoc, icGhi atomic.Pointer[ghiNhoDot]
+	truot        atomic.Uint32
 }
 
 type Let struct {
@@ -847,7 +853,7 @@ func (ps *Parser) postfix() Expr {
 		} else if ps.isOp(".") {
 			line := ps.next().line
 			name := ps.expectId("sau dấu '.'")
-			e = &Dot{line, e, name, symOf(name)}
+			e = &Dot{line: line, obj: e, name: name, sym: symOf(name)}
 		} else if ps.isOp("?") {
 			t := ps.next()
 			if ps.fnDepth == 0 {

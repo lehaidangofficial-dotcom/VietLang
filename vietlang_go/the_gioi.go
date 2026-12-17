@@ -115,10 +115,10 @@ func (c *boChep) chep(v Value) Value {
 		if y, ok := c.memo[x]; ok {
 			return y
 		}
-		n := &Object{cls: c.lop(x.cls), attrs: make(map[string]Value, len(x.attrs)), order: append([]string(nil), x.order...)}
+		n := &Object{cls: c.lop(x.cls), hinh: x.hinh, o: make([]Value, len(x.o))}
 		c.memo[x] = n
-		for k, e := range x.attrs {
-			n.attrs[k] = c.chep(e)
+		for i, e := range x.o {
+			n.o[i] = c.chep(e)
 		}
 		return n
 	case *Func:

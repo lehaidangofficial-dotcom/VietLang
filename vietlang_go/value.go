@@ -48,6 +48,10 @@ type Class struct {
 	ftypes  map[string]*Kieu // thuộc tính có khai báo kiểu (gồm cả của lớp cha), nil = không có
 	ifaces  []*Iface         // các giao diện lớp này thực hiện (gồm cả giao diện cha)
 	tg      *theGioi         // thế giới tạo ra lớp; nil = chương trình chính
+	// giai đoạn 8: tính sẵn khi khai báo lớp (lớp không đổi sau đó)
+	ktFn    *Func        // phương thức khởi_tạo (kể cả kế thừa), nil = không có
+	ktOwner *Class       // lớp khai báo khởi_tạo
+	soO     atomic.Int32 // số thuộc tính nhiều nhất từng thấy ở một đối tượng (cấp sẵn ô)
 }
 
 // classField: thuộc tính khai báo trong thân lớp, tính lại cho từng đối tượng mới.
@@ -55,12 +59,6 @@ type classField struct {
 	def FieldDef
 	env *Env
 	mod *ModInfo
-}
-
-type Object struct {
-	cls   *Class
-	attrs map[string]Value
-	order []string
 }
 
 type Bound struct {
@@ -103,13 +101,6 @@ func (c *Class) find(name string) (*Func, *Class) {
 	return nil, nil
 }
 
-func (o *Object) setAttr(name string, v Value) {
-	if _, ok := o.attrs[name]; !ok {
-		o.order = append(o.order, name)
-	}
-	o.attrs[name] = v
-}
-
 // ---------------------------------------------------------------- Dict có thứ tự
 type nilKey struct{}
 type bigKey string
@@ -117,10 +108,15 @@ type bigKey string
 type Dict struct {
 	keys []Value
 	vals []Value
-	idx  map[interface{}]int
+	// Chỉ mục khóa -> vị trí. Giai đoạn 8: khi mọi khóa là chuỗi (hoặc mọi khóa là số
+	// nguyên) thì dùng bảng băm riêng cho loại đó, băm nhanh hơn nhiều so với bảng băm
+	// khóa interface{}. Gặp khóa loại khác thì chuyển hẳn sang idx.
+	str map[string]int
+	so  map[int64]int
+	idx map[interface{}]int
 }
 
-func newDict() *Dict { return &Dict{idx: map[interface{}]int{}} }
+func newDict() *Dict { return &Dict{} }
 
 // hashKey đổi một giá trị thành khóa so sánh được; ok=false nếu không dùng làm khóa được.
 func hashKey(v Value) (interface{}, bool) {
@@ -146,12 +142,72 @@ func hashKey(v Value) (interface{}, bool) {
 	return v, true
 }
 
+// tim: vị trí của khóa đã chuẩn hóa h (từ hashKey).
+func (d *Dict) tim(h interface{}) (int, bool) {
+	switch {
+	case d.idx != nil:
+		i, ok := d.idx[h]
+		return i, ok
+	case d.str != nil:
+		if s, ok := h.(string); ok {
+			i, ok := d.str[s]
+			return i, ok
+		}
+	case d.so != nil:
+		if n, ok := h.(int64); ok {
+			i, ok := d.so[n]
+			return i, ok
+		}
+	}
+	return 0, false
+}
+
+// ghiChiMuc: ghi vị trí i cho khóa đã chuẩn hóa h; chuyển sang idx khi cần.
+func (d *Dict) ghiChiMuc(h interface{}, i int) {
+	if d.idx == nil {
+		switch x := h.(type) {
+		case string:
+			if d.so == nil {
+				if d.str == nil {
+					d.str = make(map[string]int)
+				}
+				d.str[x] = i
+				return
+			}
+		case int64:
+			if d.str == nil {
+				if d.so == nil {
+					d.so = make(map[int64]int)
+				}
+				d.so[x] = i
+				return
+			}
+		}
+		d.idx = make(map[interface{}]int, len(d.keys)+1)
+		for k, s := range d.str {
+			d.idx[k] = s
+		}
+		for k, s := range d.so {
+			d.idx[k] = s
+		}
+		d.str, d.so = nil, nil
+	}
+	d.idx[h] = i
+}
+
 func (d *Dict) get(k Value) (Value, bool, bool) {
+	if s, ok := k.(string); ok && d.idx == nil {
+		i, found := d.str[s]
+		if !found {
+			return nil, false, true
+		}
+		return d.vals[i], true, true
+	}
 	h, ok := hashKey(k)
 	if !ok {
 		return nil, false, false
 	}
-	i, found := d.idx[h]
+	i, found := d.tim(h)
 	if !found {
 		return nil, false, true
 	}
@@ -160,15 +216,28 @@ func (d *Dict) get(k Value) (Value, bool, bool) {
 
 // set trả về false nếu khóa không hợp lệ.
 func (d *Dict) set(k, v Value) bool {
+	if s, ok := k.(string); ok && d.so == nil && d.idx == nil {
+		if i, found := d.str[s]; found {
+			d.vals[i] = v
+			return true
+		}
+		if d.str == nil {
+			d.str = make(map[string]int)
+		}
+		d.str[s] = len(d.keys)
+		d.keys = append(d.keys, k)
+		d.vals = append(d.vals, v)
+		return true
+	}
 	h, ok := hashKey(k)
 	if !ok {
 		return false
 	}
-	if i, found := d.idx[h]; found {
+	if i, found := d.tim(h); found {
 		d.vals[i] = v
 		return true
 	}
-	d.idx[h] = len(d.keys)
+	d.ghiChiMuc(h, len(d.keys))
 	d.keys = append(d.keys, k)
 	d.vals = append(d.vals, v)
 	return true
@@ -179,16 +248,23 @@ func (d *Dict) del(k Value) bool {
 	if !ok {
 		return false
 	}
-	i, found := d.idx[h]
+	i, found := d.tim(h)
 	if !found {
 		return true
 	}
 	d.keys = append(d.keys[:i], d.keys[i+1:]...)
 	d.vals = append(d.vals[:i], d.vals[i+1:]...)
-	delete(d.idx, h)
+	switch {
+	case d.idx != nil:
+		delete(d.idx, h)
+	case d.str != nil:
+		delete(d.str, h.(string))
+	case d.so != nil:
+		delete(d.so, h.(int64))
+	}
 	for j := i; j < len(d.keys); j++ {
 		hh, _ := hashKey(d.keys[j])
-		d.idx[hh] = j
+		d.ghiChiMuc(hh, j)
 	}
 	return true
 }

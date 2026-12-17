@@ -54,6 +54,20 @@ Vậy hàm tính toán số giờ nhanh hơn trước 30 đến 60 lần, chậm
 
 Chưa làm (bước sau): hàm có chuỗi, danh sách, từ điển, lớp, `thử … bắt` vẫn chạy bằng bộ thông dịch; mã máy chỉ có trên Windows và Linux 64 bit (Intel/AMD), macOS và máy ARM vẫn thông dịch; `--dong-goi` vẫn gói bộ thông dịch chứ chưa tạo `.exe` toàn mã máy như Rust.
 
+**8. Tăng tốc đối tượng, lời gọi phương thức, từ điển (đã làm).** Thuộc tính đối tượng xếp theo hình dạng (giống "hidden class" của V8) cùng bộ nhớ đệm tại từng chỗ đọc / gán `p.x`; gọi phương thức và tạo đối tượng không qua giá trị trung gian; từ điển khóa chuỗi hoặc khóa số nguyên dùng bảng băm riêng. Mã cũ không phải sửa, kết quả giữ nguyên. Chi tiết: mục 13.15 trong `DacTa_VietLang.md`.
+
+Đo mã thường (không phải chỉ tính số) bằng `vi_du/do_toc_do_chung.viet`, bản Rust `cong_cu/do_toc_do/do_toc_do_chung.rs` dịch bằng `rustc -O`, cùng máy như trên, lấy lần nhanh nhất trong 5 lần chạy:
+
+| Bài (1 triệu lần) | VietLang 1.5 | VietLang mới | Rust |
+|---|---|---|---|
+| danh sách: thêm, đọc, sắp xếp | 261 ms | 247 ms | 23 ms |
+| từ điển khóa chuỗi | 288 ms | 265 ms | 53 ms |
+| chuỗi: đổi số thành chuỗi, nối | 234 ms | 223 ms | 58 ms |
+| đối tượng: gọi phương thức, tạo đối tượng mới | 621 ms | 259 ms | 8 ms |
+| cây nhị phân sâu 18 (đệ quy, danh sách) | 121 ms | 114 ms | 20 ms |
+
+Mã thường vẫn chạy bằng bộ thông dịch nên còn chậm hơn Rust nhiều (4 đến 30 lần); bước tiếp theo là đưa danh sách số vào phần dịch ra mã máy.
+
 ## Vì sao không làm "quyền sở hữu và mượn" giống hệt Rust
 
 Đây là phần khó học nhất của Rust. Rust cần nó vì Rust không có bộ dọn rác. VietLang đã an toàn bộ nhớ nhờ bộ dọn rác, nên thêm phần này chỉ làm ngôn ngữ khó hơn mà không an toàn hơn. Thay vào đó VietLang lấy phần có ích cho người viết mã: biến `hằng` (giai đoạn 2) và luật an toàn giữa các luồng (giai đoạn 6).

@@ -821,6 +821,16 @@ Kết quả luôn giống bộ thông dịch: số nguyên tràn 64 bit tự chu
 - Có trên Windows và Linux 64 bit (Intel/AMD). macOS và máy ARM vẫn chạy bằng bộ thông dịch.
 - Đo tốc độ: `vi_du/do_toc_do.viet` (bản Rust tương ứng: `cong_cu/do_toc_do/do_toc_do.rs`). Hàm tính toán số nhanh hơn chỉ thông dịch 30 đến 60 lần, chậm hơn Rust khoảng 1,6 đến 3 lần.
 
+### 13.15 Đối tượng và từ điển nhanh hơn (mới, giai đoạn 8)
+
+Không cần sửa mã; chương trình cũ chạy y như trước, chỉ nhanh hơn:
+
+- Thuộc tính của đối tượng được xếp theo "hình dạng": các đối tượng gán thuộc tính theo cùng thứ tự (thường là trong `khởi_tạo`) dùng chung một bảng vị trí. Mỗi chỗ viết `p.x` trong mã nhớ lần đọc trước, nên lần sau đọc thẳng, không phải tìm theo tên. Đối tượng nhỏ (đến 4 thuộc tính) chỉ tốn một lần cấp phát bộ nhớ.
+- `p.phương_thức(...)` và `Lớp(...)` gọi thẳng, không tạo giá trị trung gian. Biến `cha` chỉ được tạo khi phương thức thật sự dùng tới.
+- Từ điển mà mọi khóa đều là chuỗi (hoặc mọi khóa đều là số nguyên) dùng bảng băm riêng cho loại khóa đó. Thêm khóa loại khác thì từ điển tự chuyển sang cách lưu chung. Thứ tự khóa, cách so khóa (`1` và `1.0` là cùng một khóa) giữ nguyên.
+
+Đo bằng `vi_du/do_toc_do_chung.viet` (bản Rust: `cong_cu/do_toc_do/do_toc_do_chung.rs`): tạo đối tượng và gọi phương thức nhanh hơn bản 1.5 khoảng 2,4 lần, từ điển khóa chuỗi nhanh hơn khoảng 8%.
+
 ## 14. Những thứ VietLang **chưa** có
 
 Khối lệnh không dùng `{}`. `++` / `--` chỉ dùng làm câu lệnh riêng, không dùng bên trong biểu thức (`a = b++` là lỗi).
