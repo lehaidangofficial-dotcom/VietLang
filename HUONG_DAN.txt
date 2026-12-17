@@ -19,6 +19,17 @@ DONG GOI THANH .EXE RIENG (chay tren may khac khong can vietlang.exe):
 
   vietlang.exe --dong-goi vi_du\vidu.viet -o vidu.exe
 
+MOI TRONG BAN 1.4 (xem muc 13.9 trong DacTa_VietLang.md):
+
+  - Khai bao kieu du lieu (tuy chon, ma cu khong khai bao van chay):
+        dat x: nguyen = 1
+        ham f(a: so): chuoi
+            tra ve "ket qua " + chuoi(a)
+        het
+  - Sai kieu chac chan se bi bao loi TRUOC KHI CHAY, khong chay dong nao.
+  - Chi kiem tra cu phap va kieu, bao moi loi, khong chay:
+        vietlang.exe --kiem-tra file.viet
+
 MOI TRONG BAN 1.3 (xem muc 13.8 trong DacTa_VietLang.md):
 
   - x++ / x--  (tang / giam 1), dat thuoc tinh ngay trong lop:
