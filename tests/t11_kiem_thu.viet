@@ -1,0 +1,34 @@
+# Giai đoạn 4: khối kiểm_thử. Chạy bình thường thì bỏ qua các khối này;
+# chạy: vietlang --kiem-thu tests/t11_kiem_thu.viet
+hàm giai_thừa(n: nguyên): nguyên
+    nếu n <= 1 thì trả về 1 hết
+    trả về n * giai_thừa(n - 1)
+hết
+
+hàm chia(a, b): Kết_quả
+    nếu b == 0 thì trả về thất_bại("chia cho 0") hết
+    trả về thành_công(a / b)
+hết
+
+in("giai thừa 5 =", giai_thừa(5))
+
+kiểm_thử "giai thừa"
+    khẳng_định_bằng(giai_thừa(0), 1)
+    khẳng_định_bằng(giai_thừa(5), 120)
+    khẳng_định_bằng(giai_thừa(25), 15511210043330985984000000)
+hết
+
+kiểm_thử "chia"
+    khẳng_định_bằng(chia(6, 3), thành_công(2))
+    khẳng_định(là_thất_bại(chia(1, 0)))
+    đặt x = chia(9, 3)?
+    khẳng_định_gần(x, 3)
+hết
+
+kiểm_thử "lỗi chỉ số"
+    đặt ds = [1, 2]
+    khẳng_định_lỗi(hàm() trả về ds[5] hết, "chỉ số")
+    khẳng_định_khác(ds, [2, 1])
+hết
+
+in("xong")

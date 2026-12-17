@@ -480,6 +480,8 @@ func collectImports(stmts []Stmt, add func(line int, p string, literal bool)) {
 				for _, m := range n.defaults {
 					walkS(m.body)
 				}
+			case *TestDef:
+				walkS(n.body)
 			case *Match:
 				walkE(n.subj)
 				for _, a := range n.arms {
@@ -700,6 +702,12 @@ Cách dùng:
   vietlang --kiem-tra file.viet         chỉ kiểm tra cú pháp và kiểu dữ liệu, báo mọi lỗi, không chạy
   vietlang --an-toan file.viet          chạy mã chưa tin cậy ở chế độ an toàn: cấm ghi/xóa file,
                                         chạy lệnh, mạng, DLL; chỉ đọc file trong thư mục chương trình
+  vietlang --kiem-thu [file|thư_mục] [--loc chữ]
+                                        chạy các khối  kiểm_thử "tên" ... hết
+  vietlang --dinh-dang [file|thư_mục] [--kiem]
+                                        sắp lại thụt lề mã (--kiem: chỉ báo file chưa đúng)
+  vietlang --tao-du-an tên              tạo dự án mới (vietlang.json); --chay để chạy dự án
+  vietlang --du-an                      xem các lệnh của dự án
   vietlang --goi cai|go|ds|cap_nhat     quản lý gói (thư viện .viet trong thư mục goi/)
   vietlang -h | -v | --phien-ban        trợ giúp | phiên bản
 `
@@ -756,6 +764,17 @@ func run() (code int) {
 			return goiCmd(args[1:])
 		case "--kiem-tra", "--kiểm-tra":
 			return kiemTraCmd(args[1:])
+		case "--kiem-thu", "--kiểm-thử":
+			return kiemThuCmd(args[1:])
+		case "--dinh-dang", "--định-dạng":
+			return dinhDangCmd(args[1:])
+		case "--tao-du-an", "--tạo-dự-án":
+			return taoDuAnCmd(args[1:])
+		case "--chay", "--chạy":
+			return chayDuAnCmd(args[1:])
+		case "--du-an", "--dự-án":
+			fmt.Print(duAnHelp)
+			return 0
 		case "-c":
 			if len(args) < 2 {
 				fmt.Fprintln(os.Stderr, "Thiếu đoạn mã sau -c")

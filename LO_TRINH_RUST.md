@@ -13,7 +13,7 @@ Mục tiêu: VietLang có dần các điểm mạnh của Rust (bắt lỗi trư
 | `enum` + `match` có tách dữ liệu | **Có** | `kiểu_liệt_kê`, `khớp`, báo thiếu trường hợp trước khi chạy (giai đoạn 2) |
 | Biến bất biến mặc định (`let` / `let mut`) | Một phần | `hằng` không gán lại được (giai đoạn 2); biến thường vẫn gán lại được để mã cũ chạy |
 | `trait` và generic | **Có** | `giao_diện`, `thực_hiện`, hàm mặc định, hàm tổng quát `[T: Ràng_buộc]` (giai đoạn 3) |
-| Cargo: kiểm thử tích hợp, định dạng mã, quản lý thư viện | Một phần | Có `--goi`. Giai đoạn 4 |
+| Cargo: kiểm thử tích hợp, định dạng mã, quản lý thư viện | Có | `kiểm_thử`, `--kiem-thu`, `--dinh-dang`, `vietlang.json` (giai đoạn 4) |
 | FFI gọi thư viện C | Một phần | Chỉ Windows, chỉ tham số nguyên / con trỏ. Giai đoạn 5 |
 | Đa luồng thật, an toàn dữ liệu | Một phần | Có luồng, kênh, khóa nhưng có khóa toàn cục (giống Python). Giai đoạn 6 |
 | Dịch ra mã máy, chạy nhanh như C | Chưa | Hiện là bộ thông dịch, tốc độ cỡ Python. Giai đoạn 7 |
@@ -32,7 +32,7 @@ Chi tiết: mục 13.10 trong `DacTa_VietLang.md`.
 
 **3. Giao diện chung và kiểu tổng quát (đã làm).** `giao_diện` (như `trait`) có hàm bắt buộc và hàm mặc định, giao diện kế thừa giao diện; lớp và kiểu liệt kê khai báo `thực_hiện` thì bộ kiểm tra bắt đủ hàm, đúng số tham số. Hàm tổng quát `hàm lớn_nhất[T](ds: danh_sách[T]): T`, có ràng buộc `[T: Hình_học]`. `thêm(ds, x)`, `chèn`, `ds[i] = x` kiểm tra theo kiểu phần tử. Chi tiết: mục 13.11 trong `DacTa_VietLang.md`.
 
-**4. Bộ công cụ như Cargo (dễ, làm nhanh được).** Khối `kiểm_thử "tên" … hết` và lệnh `--kiem-thu`; `--dinh-dang` để tự sắp đẹp mã; file dự án `vietlang.json` ghi thư viện dùng kèm và khóa phiên bản. Kho thư viện chung trên mạng cần chỗ lưu trữ: bạn quyết sau.
+**4. Bộ công cụ như Cargo (đã làm).** Khối `kiểm_thử "tên" … hết` với `khẳng_định_bằng`… và lệnh `--kiem-thu` (như `cargo test`); `--dinh-dang` tự sắp lề mã (như `cargo fmt`); `--tao-du-an`, `--chay` và file `vietlang.json` ghi thư viện dùng kèm, khóa bằng mã băm sha256 (như `Cargo.toml` + `Cargo.lock`). Kho thư viện chung trên mạng cần chỗ lưu trữ: bạn quyết sau. Chi tiết: mục 13.12 trong `DacTa_VietLang.md`.
 
 **5. Gọi thư viện C đầy đủ (vừa, phải thử trên từng hệ điều hành).** Tham số số thực, hàm gọi ngược (callback), cấu trúc (struct); thêm Linux (`.so`) và macOS.
 

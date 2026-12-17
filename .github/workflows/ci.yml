@@ -43,6 +43,11 @@ jobs:
       - name: Chạy bộ kiểm tra .viet
         shell: bash
         run: sh tests/chay_kiem_tra.sh ./vietlang_test.exe
+      - name: Chạy khối kiểm_thử và kiểm tra định dạng mã
+        shell: bash
+        run: |
+          ./vietlang_test.exe --kiem-thu tests/t11_kiem_thu.viet
+          ./vietlang_test.exe --dinh-dang --kiem vi_du tests
       - name: Thử ngẫu nhiên trình phân tích cú pháp (30 giây)
         if: runner.os == 'Linux'
         working-directory: vietlang_go

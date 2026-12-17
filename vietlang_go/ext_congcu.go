@@ -61,6 +61,8 @@ func stmtLine(st Stmt) int {
 		return s.line
 	case *IfaceDef:
 		return s.line
+	case *TestDef:
+		return s.line
 	case *Switch:
 		return s.line
 	}
@@ -369,7 +371,7 @@ const goiHelp = `Trình quản lý gói VietLang:
 Dùng trong chương trình:  nạp "tên_gói"
 `
 
-func goiCmd(args []string) int {
+func goiCmdGoc(args []string) int {
 	if len(args) == 0 {
 		fmt.Print(goiHelp)
 		return 0
