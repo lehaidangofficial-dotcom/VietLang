@@ -1,0 +1,25 @@
+# Giai đoạn 5: hàm C có kiểu, cấu trúc, chuỗi UTF-16 và hàm gọi lại trên Windows
+# chỉ_windows (bộ kiểm tra bỏ qua file này khi chạy trên Linux/macOS)
+đặt k = nạp_thư_viện("kernel32")
+đặt ST = cấu_trúc_c("SYSTEMTIME", ["năm: không_dấu16", "tháng: không_dấu16", "thứ: không_dấu16", "ngày: không_dấu16", "giờ: không_dấu16", "phút: không_dấu16", "giây: không_dấu16", "ms: không_dấu16"])
+đặt st = ST()
+hàm_c(k, "GetSystemTime", ["con_trỏ"], "rỗng")(st)
+in(st.năm >= 2024, st.tháng >= 1 và st.tháng <= 12, ST.cỡ)
+in(hàm_c(k, "lstrlenW", ["chuỗi16"], "nguyên32")("xin chào"))
+in(hàm_c(k, "MulDiv", ["nguyên32", "nguyên32", "nguyên32"], "nguyên32")(10, 7, 2))
+đặt đếm = [0]
+hàm mỗi_trang_mã(tên)
+    nếu loại(tên) == "chuỗi" và độ_dài(tên) > 0 thì
+        đếm[0] = đếm[0] + 1
+    hết
+    trả về 1
+hết
+đặt liệt_kê = hàm_c(k, "EnumSystemCodePagesW", ["con_trỏ", "không_dấu32"], "logic")
+in(liệt_kê(gọi_lại(mỗi_trang_mã, ["chuỗi16"], "nguyên32"), 1), đếm[0] > 0)
+thử
+    gọi_lại(hàm(x) trả về 1 hết, ["thực"], "nguyên32")
+bắt e
+    in(e)
+hết
+đặt u = nạp_thư_viện("user32.dll")
+in(gọi_dll(u, "GetSystemMetrics", 0) > 0, hàm_c(u, "GetSystemMetrics", ["nguyên32"], "nguyên32")(0) > 0)

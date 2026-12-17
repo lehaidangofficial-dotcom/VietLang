@@ -200,6 +200,14 @@ func TestSafeMode(t *testing.T) {
 		"http_lấy(\"https://example.com\")",
 		"tcp_kết_nối(\"example.com:80\")",
 		"đọc_file(" + q(outside) + ")",
+		"nạp_thư_viện(\"c\")",
+		"nap_thu_vien(\"c\")",
+		"hàm_c(1, \"abs\", [], \"rỗng\")",
+		"gọi_lại(in, [], \"rỗng\")",
+		"đọc_bộ_nhớ(1, \"nguyên8\")",
+		"ghi_bộ_nhớ(1, \"nguyên8\", 0)",
+		"đọc_cấu_trúc(1, 1)",
+		"địa_chỉ(mảng_số(\"byte\", 1))",
 	} {
 		err := runSrc(t, src)
 		if err == nil || !strings.Contains(err.Msg, "an toàn") {

@@ -372,22 +372,71 @@ Số thường vẫn là `số`. Khi cần đúng kích thước (dữ liệu nh
 
 Mảng số dùng `m[i]`, `m[i] = x`, `m[a:b]`, `độ_dài(m)`, `lặp mỗi x trong m` như danh sách. `loại(m)` là `"mảng_số"`.
 
-### 13.3 Gọi hàm trong DLL (FFI, chỉ Windows)
+### 13.3 Gọi thư viện C (FFI): Windows, Linux, macOS
 
+Không cần trình biên dịch C. Nạp thư viện bằng `nạp_thư_viện` (hoặc tên cũ `nạp_dll`): file `.dll` trên Windows, `.so` trên Linux, `.dylib` trên macOS. Tên `"c"` và `"m"` là thư viện C chuẩn của hệ điều hành; tên ngắn như `"sqlite3"` được thử thành `libsqlite3.so`, `libsqlite3.dylib`, `sqlite3.dll`.
+
+**Khai báo hàm có kiểu** (giống `extern "C"` của Rust): `hàm_c(thư_viện, "tên", [kiểu tham số], kiểu_trả_về)` trả về một hàm gọi được như hàm thường.
+```
+đặt m = nạp_thư_viện("m")
+đặt sin = hàm_c(m, "sin", ["thực"], "thực")
+đặt pow = hàm_c(m, "pow", ["thực", "thực"], "thực")
+in(sin(1.0), pow(2, 10))                      # 0.841470984807897 1024
+đặt c = nạp_thư_viện("c")
+đặt strlen = hàm_c(c, "strlen", ["chuỗi"], "kích_thước")
+in(strlen("xin chào"))                        # 9 (số byte UTF-8)
+```
+
+| Kiểu C | Viết trong VietLang |
+|---|---|
+| `int8_t` … `int64_t`, `int` | `nguyên8`, `nguyên16`, `nguyên32` (= `nguyên`), `nguyên64` |
+| `uint8_t` … `uint64_t` | `không_dấu8` (= `byte`), `không_dấu16`, `không_dấu32`, `không_dấu64` |
+| `float`, `double` | `thực32`, `thực64` (= `thực`) |
+| `size_t`, `long` | `kích_thước`, `dài` (theo hệ điều hành) |
+| `bool` | `logic` |
+| `void*` | `con_trỏ`: nhận số, `rỗng`, `mảng_số`, cấu trúc, hàm gọi lại, chuỗi |
+| `char*`, `wchar_t*` | `chuỗi` (UTF-8), `chuỗi16` (UTF-16, Windows); trả về thì đọc thành chuỗi |
+| `void` | `rỗng` (chỉ làm kiểu trả về) |
+| `struct` | một `cấu_trúc_c` (xem dưới) |
+
+Tên kiểu viết không dấu cũng được (`nguyen32`, `thuc`).
+
+**Cấu trúc (struct)**: bố cục, căn lề giống trình biên dịch C.
+```
+đặt Điểm = cấu_trúc_c("Điểm", ["x: nguyên32", "y: nguyên32", "tên: nguyên8[16]"])
+đặt p = Điểm(1, 2)              # các trường còn lại bằng 0
+p.x = 10
+p.tên[0] = 65
+in(p, Điểm.cỡ)                   # Điểm(x=10, y=2, tên=[65, 0, ...]) 24
+đặt Hộp = cấu_trúc_c("Hộp", [["góc", Điểm], "rộng: thực"])   # cấu trúc lồng: [tên, kiểu]
+```
+- Truyền cấu trúc làm tham số `con_trỏ`: C ghi vào được, VietLang đọc lại `p.x`.
+- Truyền và nhận cấu trúc **theo giá trị**: dùng chính cấu trúc làm kiểu, ví dụ `hàm_c(c, "div", ["nguyên32", "nguyên32"], div_t)`.
+- `đọc_cấu_trúc(Kiểu, con_trỏ)` chép cấu trúc từ con trỏ do C trả về; `cỡ_c(kiểu)` cho số byte.
+
+**Hàm gọi lại (callback)**: bọc hàm VietLang để C gọi lại.
+```
+hàm so_sánh(pa, pb)
+    trả về đọc_bộ_nhớ(pa, "nguyên32") - đọc_bộ_nhớ(pb, "nguyên32")
+hết
+đặt ds = mảng_số("nguyên32", [5, 3, 9, 1])
+đặt qsort = hàm_c(c, "qsort", ["con_trỏ", "kích_thước", "kích_thước", "con_trỏ"], "rỗng")
+qsort(ds, 4, 4, gọi_lại(so_sánh, ["con_trỏ", "con_trỏ"], "nguyên32"))
+in(ds)                            # mảng_số(nguyên32, [1, 3, 5, 9])
+```
+- Lỗi xảy ra trong hàm gọi lại được báo lại ở chỗ gọi hàm C (bắt được bằng `thử … bắt`).
+- C gọi lại từ luồng khác cũng an toàn (hàm gọi lại chờ tới lượt chạy). Trong lúc chờ hàm C, các luồng VietLang khác vẫn chạy.
+- Hàm gọi lại trả về số nguyên, logic hoặc con trỏ. Trên Windows, tham số của hàm gọi lại chưa nhận số thực.
+
+**Bộ nhớ**: `đọc_bộ_nhớ(con_trỏ, kiểu, chỉ_số=0)`, `ghi_bộ_nhớ(con_trỏ, kiểu, giá_trị, chỉ_số=0)`, `địa_chỉ(mảng_số / cấu trúc)`, `đọc_chuỗi_con_trỏ(con_trỏ, utf16=sai)`, `utf16_thành_chuỗi(mảng)`. `lỗi_hệ_thống()` = GetLastError (Windows).
+
+**Cách cũ vẫn dùng được**: `gọi_dll(thư_viện, "Tên", ...)` không cần khai báo kiểu, tham số là số nguyên, `đúng`/`sai`, `rỗng`, chuỗi (UTF-16 nếu tên hàm kết thúc bằng `W` trên Windows), `mảng_số`; trả về số nguyên.
 ```
 đặt k = nạp_dll("kernel32.dll")
 in(gọi_dll(k, "GetTickCount"))
-đặt buf = mảng_số("nguyên16", 256)
-đặt cỡ = mảng_số("nguyên32", [256])
-gọi_dll(k, "GetComputerNameW", buf, cỡ)
-in(utf16_thành_chuỗi(buf))
 ```
 
-- Tham số: số nguyên, `đúng`/`sai`, `rỗng` (= 0), chuỗi, `mảng_số` (truyền con trỏ tới dữ liệu, DLL ghi vào được).
-- Chuỗi truyền dạng UTF-16 nếu tên hàm kết thúc bằng `W`, ngược lại dạng UTF-8 có số 0 ở cuối.
-- Kết quả trả về là số nguyên (con trỏ cũng là số). Chưa hỗ trợ tham số số thực và hàm gọi ngược (callback).
-- `lỗi_hệ_thống()` = GetLastError; `đọc_chuỗi_con_trỏ(con_trỏ, utf16=sai)` đọc chuỗi kết thúc bằng 0.
-- Gọi sai hàm/sai tham số có thể làm chương trình sập — chỉ dùng khi biết rõ hàm C cần gì.
+Gọi sai hàm hoặc khai báo sai kiểu có thể làm chương trình sập, giống C. Chỉ dùng khi biết rõ hàm C cần gì. Chế độ `--an-toan` chặn toàn bộ phần này.
 
 ### 13.4 Luồng, kênh, khóa
 

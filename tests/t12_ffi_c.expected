@@ -1,0 +1,19 @@
+0 0.841471 1024 6.25
+-3
+42
+9
+255 -123
+rỗng
+div_t(thương=3, dư=2) 3 2 8 8
+5 2
+Điểm(x=1, y=2, tên=[65, 66, 0, 0, 0, 0, 0, 0], w=0.5) 24
+10 [65, 66, 67, 0, 0, 0, 0, 0] 8 1.5 1
+Điểm(x=1, y=2, tên=[65, 66, 0, 0, 0, 0, 0, 0], w=0.5)
+99 65535 2 32
+mảng_số(nguyên32, [-4, 1, 3, 5, 7, 9])
+mảng_số(nguyên32, [9, 7, 5, 3, 1, -4])
+bắt được: Chia cho 0
+mảng_số(thực64, [0, 2.5, 0]) 2.5 đúng
+'hàm_c': không biết kiểu C 'số_lạ' (dùng nguyên8/16/32/64, không_dấu8/16/32/64, thực32, thực64, con_trỏ, chuỗi, chuỗi16, logic, kích_thước, dài, rỗng, hoặc một cấu_trúc_c)
+'abs' tham số 1 cần số nguyên, nhưng gặp chuỗi
+Cấu trúc 'Điểm' có 4 trường nhưng được truyền 5 giá trị
