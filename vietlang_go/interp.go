@@ -145,8 +145,11 @@ func (it *Interp) execStmt(st Stmt, env *Env) int {
 		var v Value
 		if s.val != nil {
 			v = it.eval(s.val, env)
-			if s.kieu != nil && !khop(v, s.kieu) {
-				it.fail(s.line, "Biến '%s' khai báo kiểu %s nhưng nhận %s", s.name, s.kieu, it.moTa(v))
+			if s.kieu != nil {
+				if !khopE(v, s.kieu, env) {
+					it.fail(s.line, "Biến '%s' khai báo kiểu %s nhưng nhận %s", s.name, moTaKieuB(s.kieu, timTV(env)), it.moTa(v))
+				}
+				ganKieuPhanTu(v, s.kieu)
 			}
 		}
 		if s.hang || env.consts != nil {
@@ -233,12 +236,17 @@ func (it *Interp) tryBody(body []Stmt, env *Env) (ctl int, msg string, caught bo
 
 func (it *Interp) assign(s *Assign, env *Env) {
 	val := it.eval(s.val, env)
-	if s.kieu != nil && !khop(val, s.kieu) {
-		switch t := s.target.(type) {
-		case *Var:
-			it.fail(s.line, "Biến '%s' có kiểu %s, không gán được %s", t.name, s.kieu, it.moTa(val))
-		default:
-			it.fail(s.line, "Phần tử của danh sách / từ điển cần kiểu %s nhưng được gán %s", s.kieu, it.moTa(val))
+	if s.kieu != nil {
+		if !khopE(val, s.kieu, env) {
+			switch t := s.target.(type) {
+			case *Var:
+				it.fail(s.line, "Biến '%s' có kiểu %s, không gán được %s", t.name, moTaKieuB(s.kieu, timTV(env)), it.moTa(val))
+			default:
+				it.fail(s.line, "Phần tử của danh sách / từ điển cần kiểu %s nhưng được gán %s", moTaKieuB(s.kieu, timTV(env)), it.moTa(val))
+			}
+		}
+		if _, ok := s.target.(*Var); ok {
+			ganKieuPhanTu(val, s.kieu)
 		}
 	}
 	switch t := s.target.(type) {
@@ -398,7 +406,13 @@ func (it *Interp) execClass(s *ClassDef, env *Env) {
 			ft[f.name] = f.kieu
 		}
 	}
-	env.setLocal(s.sym, &Class{name: s.name, parent: parent, methods: ms, it: it, fields: fs, ftypes: ft})
+	cls := &Class{name: s.name, parent: parent, methods: ms, it: it, fields: fs, ftypes: ft}
+	if len(s.ifaces) > 0 {
+		cls.ifaces = it.thucHienGiaoDien("Lớp", s.name, s.ifaces, env, s.line,
+			func(n string) *Func { f, _ := cls.find(n); return f },
+			func(n string, f *Func) { ms[n] = f })
+	}
+	env.setLocal(s.sym, cls)
 }
 
 // ---------------------------------------------------------------- Mô đun
@@ -606,7 +620,7 @@ func (it *Interp) eval(e Expr, env *Env) Value {
 		for i, x := range n.items {
 			items[i] = it.eval(x, env)
 		}
-		return &List{items}
+		return &List{items: items}
 	case *DictLit:
 		d := newDict()
 		for i, k := range n.keys {
@@ -783,7 +797,7 @@ func (it *Interp) binop(op int, a, b Value, line int) Value {
 				items := make([]Value, 0, len(x.items)+len(y.items))
 				items = append(items, x.items...)
 				items = append(items, y.items...)
-				return &List{items}
+				return &List{items: items}
 			}
 		}
 		it.fail(line, "Không thể cộng %s với %s", loai(a), loai(b))
@@ -843,7 +857,7 @@ func (it *Interp) repeat(v Value, n int64, line int) (Value, bool) {
 		for i := int64(0); i < n; i++ {
 			items = append(items, x.items...)
 		}
-		return &List{items}, true
+		return &List{items: items}, true
 	}
 	return nil, false
 }
@@ -1153,6 +1167,9 @@ func (it *Interp) setIndex(obj, idx, val Value, line int) {
 		if i < 0 || i >= n {
 			it.fail(line, "Chỉ số %s nằm ngoài phạm vi (độ dài là %d)", it.toStr(idx), n)
 		}
+		if o.kieu != nil && !khop(val, o.kieu) {
+			it.fail(line, "Danh sách này chỉ chứa phần tử kiểu %s, không gán được %s", o.kieu, it.moTa(val))
+		}
 		o.items[i] = val
 	case *Dict:
 		if !o.set(idx, val) {
@@ -1244,6 +1261,7 @@ func (it *Interp) releaseEnv(e *Env) {
 	}
 	e.parent = nil
 	e.consts = nil
+	e.tv = nil
 	e.syms = e.syms[:0]
 	e.vals = e.vals[:0]
 	it.envPool = append(it.envPool, e)
@@ -1268,7 +1286,11 @@ func (it *Interp) callFunc(f *Func, args []Value, line int, bm *Bound) Value {
 		}
 	}
 	if f.info.typed {
-		it.kiemThamSo(f, args, line)
+		if f.info.tparams != nil {
+			it.kiemThamSoTQ(f, args, line, env)
+		} else {
+			it.kiemThamSo(f, args, line)
+		}
 	}
 	for i, p := range f.info.psyms {
 		env.setLocal(p, args[i])
@@ -1308,7 +1330,11 @@ func (it *Interp) callDirect(f *Func, n *Call, caller *Env) Value {
 	}
 	env.syms = append(env.syms[:0], f.info.psyms...)
 	if f.info.typed {
-		it.kiemThamSo(f, env.vals, n.line)
+		if f.info.tparams != nil {
+			it.kiemThamSoTQ(f, env.vals, n.line, env)
+		} else {
+			it.kiemThamSo(f, env.vals, n.line)
+		}
 	}
 	return it.runFunc(f, env, n.line)
 }
@@ -1336,7 +1362,7 @@ func (it *Interp) runFuncBody(f *Func, env *Env, line int) Value {
 	it.curMod = f.mod
 	ctl := it.execBlock(f.body, env)
 	if f.info.ret != nil {
-		it.kiemTraVe(f, ctl, line)
+		it.kiemTraVe(f, ctl, line, env.tv)
 	}
 	it.curMod = saved
 	it.depth--
@@ -1356,19 +1382,19 @@ func (it *Interp) runFuncBody(f *Func, env *Env, line int) Value {
 
 // kiemTraVe: hàm có khai báo kiểu trả về. Lỗi báo ở dòng 'trả về' (hoặc dòng gọi hàm
 // nếu hàm chạy hết mà không trả về gì).
-func (it *Interp) kiemTraVe(f *Func, ctl int, line int) {
+func (it *Interp) kiemTraVe(f *Func, ctl int, line int, b *tvBind) {
 	var v Value
 	if ctl == ctlReturn {
 		v = it.retVal
 	} else if ctl != ctlNone {
 		return
 	}
-	if khop(v, f.info.ret) {
+	if khopB(v, f.info.ret, b) {
 		return
 	}
 	if ctl == ctlReturn {
 		it.retVal = nil
-		it.fail(it.flowLine, "Hàm '%s' phải trả về kiểu %s nhưng trả về %s", f.name, f.info.ret, it.moTa(v))
+		it.fail(it.flowLine, "Hàm '%s' phải trả về kiểu %s nhưng trả về %s", f.name, moTaKieuB(f.info.ret, b), it.moTa(v))
 	}
 	it.fail(line, "Hàm '%s' phải trả về kiểu %s nhưng chạy hết mà không 'trả về' giá trị nào", f.name, f.info.ret)
 }

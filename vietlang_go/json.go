@@ -238,7 +238,7 @@ func (p *jsonParser) array() (Value, bool) {
 	if p.i < len(p.s) && p.s[p.i] == ']' {
 		p.i++
 		p.depth--
-		return &List{items}, true
+		return &List{items: items}, true
 	}
 	for {
 		v, ok := p.value()
@@ -257,7 +257,7 @@ func (p *jsonParser) array() (Value, bool) {
 		if p.s[p.i] == ']' {
 			p.i++
 			p.depth--
-			return &List{items}, true
+			return &List{items: items}, true
 		}
 		return nil, false
 	}

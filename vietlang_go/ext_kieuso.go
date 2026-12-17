@@ -399,20 +399,20 @@ func installNumTypes(it *Interp, reg regFn) {
 	reg("thành_danh_sách", 1, 1, func(it *Interp, a []Value) Value {
 		switch x := a[0].(type) {
 		case *List:
-			return &List{append([]Value(nil), x.items...)}
+			return &List{items: append([]Value(nil), x.items...)}
 		case string:
 			var items []Value
 			for _, r := range x {
 				items = append(items, string(r))
 			}
-			return &List{items}
+			return &List{items: items}
 		}
 		arr := it.needArr(a[0], "thành_danh_sách")
 		items := make([]Value, arr.extLen())
 		for i := range items {
 			items[i] = arr.getV(i)
 		}
-		return &List{items}
+		return &List{items: items}
 	})
 	reg("byte_thành_chuỗi", 1, 1, func(it *Interp, a []Value) Value {
 		arr := it.needArr(a[0], "byte_thành_chuỗi")

@@ -44,7 +44,7 @@ func strList(ss []string) *List {
 	for i, s := range ss {
 		items[i] = s
 	}
-	return &List{items}
+	return &List{items: items}
 }
 
 // toBytes: chuỗi hoặc mảng_số byte -> []byte

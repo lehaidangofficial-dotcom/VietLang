@@ -268,6 +268,7 @@ func FuzzParse(f *testing.F) {
 			f.Add(string(b))
 		}
 	}
+	f.Add("giao_diện G kế_thừa H\n hàm a(x: số): số\n hàm b()\n  trả về 1\n hết\nhết\nlớp L thực_hiện G, H\nhết\nhàm f[T: G, U](x: danh_sách[T], y: U?): T\nhết\n")
 	f.Add("kiểu_liệt_kê A\n X(v: số)\n Y\nhết\nkhớp A.Y\n trường_hợp A.X(_), -1 đến 2 nếu đúng thì in(1)\n khác in(2)\nhết\nhằng K = 1 ?? 2\n")
 	f.Add("đặt d: từ_điển[chuỗi, danh_sách[số?]] | rỗng = {}\nhàm f(a: nguyên, b): số -> số\nhết\n")
 	f.Fuzz(func(t *testing.T, src string) {

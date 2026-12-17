@@ -1,0 +1,17 @@
+hình tròn có diện tích 12
+vuông cạnh 3
+đúng đúng sai
+Mèo kêu meo đúng
+9 c 2.5
+Tham số 'ds' của hàm 'lớn_nhất' cần kiểu danh_sách[T] (ở lần gọi này T là số) nhưng nhận danh_sách [1, "a"]
+7
+Tham số 'ds' của hàm 'tổng_dt' cần kiểu danh_sách[T] (ở lần gọi này T phải là Hình_học) nhưng nhận danh_sách [1, "a"]
+[1, "x"] ["y", đúng]
+7 rỗng
+[1, 2, 3, 4]
+Danh sách này chỉ chứa phần tử kiểu số (khai báo danh_sách[số]), không thêm được chuỗi "năm"
+Phần tử của danh sách / từ điển cần kiểu số nhưng được gán chuỗi "năm"
+[1, 2, 3, 4]
+đỏ đúng
+Lớp 'Hỏng' thực hiện giao diện 'Con_vật' nhưng thiếu hàm 'kêu'
+3

@@ -10,6 +10,9 @@ type FnInfo struct {
 	ret    *Kieu
 	// mới 1.5: thân hàm có dùng dấu ? (chuyển lỗi lên)
 	hasProp bool
+	// giai đoạn 3: hàm tổng quát hàm f[T, U: G](...): tên các biến kiểu và ràng buộc (nil nếu không có)
+	tparams []string
+	tbounds []*Kieu
 }
 
 func newFnInfo(params []string, body []Stmt) *FnInfo {

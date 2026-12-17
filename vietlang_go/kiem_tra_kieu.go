@@ -20,6 +20,8 @@ type ktBien struct {
 	enum    *ktEnum // khai báo bằng 'kiểu_liệt_kê' (chỉ khi khai báo đúng một lần)
 	lop     bool    // khai báo bằng 'lớp'
 	daCo    bool
+	iface   *ktIface // khai báo bằng 'giao_diện' (chỉ khi khai báo đúng một lần)
+	lopInfo *ktLop   // các hàm của lớp (chỉ khi khai báo đúng một lần)
 }
 
 type ktHam struct {
@@ -70,6 +72,8 @@ func (sc *ktPham) them(name string, kieu *Kieu, ham *ktHam, lop bool) {
 	}
 	b.ham = nil // khai báo lại: không chắc là hàm nào
 	b.enum = nil
+	b.iface = nil
+	b.lopInfo = nil
 	if !lop {
 		b.lop = false
 	}
@@ -96,7 +100,11 @@ func (k *ktBoKiem) thuThap(ss []Stmt, sc *ktPham) {
 		case *FuncDef:
 			sc.them(n.name, nil, &ktHam{n.name, n.params, n.info}, false)
 		case *ClassDef:
+			daCo := sc.bien[n.name] != nil
 			sc.them(n.name, nil, nil, true)
+			if !daCo {
+				k.ghiLop(n, sc)
+			}
 		case *For:
 			sc.them(n.v, nil, nil, false)
 			k.thuThap(n.body, sc)
@@ -129,6 +137,7 @@ func (k *ktBoKiem) thuThap(ss []Stmt, sc *ktPham) {
 			sc.them(name, nil, nil, false)
 		default:
 			k.thuThap2(s, sc)
+			k.thuThap3(s, sc)
 		}
 	}
 }
@@ -232,10 +241,15 @@ func (k *ktBoKiem) cauLenh(ss []Stmt, sc *ktPham) {
 			for _, m := range n.methods {
 				k.thanHam(m.name, m.params, m.body, m.info, sc, true)
 			}
+			for _, e := range n.ifaces {
+				k.bieuThuc(e, sc)
+			}
+			k.kiemLopGiaoDien(n, sc)
 		case *Import:
 			k.bieuThuc(n.path, sc)
 		default:
 			k.cauLenh2(s, sc)
+			k.cauLenh3(s, sc)
 		}
 	}
 }
@@ -338,6 +352,7 @@ func (k *ktBoKiem) bieuThuc(e Expr, sc *ktPham) {
 		}
 		k.goiHam(n, sc)
 		k.goiEnum(n, sc)
+		k.themPhanTu(n, sc)
 	default:
 		k.bieuThuc2(e, sc)
 	}
@@ -366,6 +381,9 @@ func (k *ktBoKiem) goiHam(n *Call, sc *ktPham) {
 		if st := k.suy(a, sc); st != nil && !coTheKhop(st, t) {
 			k.bao(n.line, "tham số '%s' của hàm '%s' cần kiểu %s nhưng nhận %s", h.params[i], h.ten, t, moTaTinh(st))
 		}
+	}
+	if len(h.info.tparams) > 0 {
+		k.goiHamTQ(n, h, sc, true)
 	}
 }
 
@@ -430,6 +448,9 @@ func (k *ktBoKiem) suy(e Expr, sc *ktPham) *Kieu {
 		case b == nil:
 			return k.suy2(e, sc)
 		case b.ham != nil && b.ham.info != nil:
+			if r := b.ham.info.ret; r != nil && r.coTV {
+				return tuKhaiBao(thay(r, k.goiHamTQ(n, b.ham, sc, false)))
+			}
 			return tuKhaiBao(b.ham.info.ret)
 		case b.lop:
 			return &Kieu{alts: []kieuDon{{ten: v.name, lopObj: true}}}
@@ -550,6 +571,10 @@ func coTheKhop(st, kb *Kieu) bool {
 }
 
 func coTheKhopDon(s, d kieuDon) bool {
+	if d.tv > 0 || s.tv > 0 {
+		// biến kiểu của hàm tổng quát: kiểm tra riêng khi gọi hàm (goiHamTQ)
+		return true
+	}
 	if d.ten == "bất_kỳ" || (s.ten == "bất_kỳ" && !s.lopObj) {
 		return true
 	}

@@ -1,0 +1,151 @@
+# Giai đoạn 3: giao diện, hàm tổng quát, danh sách có kiểu
+giao_diện Hình_học
+    hàm diện_tích(): số
+    hàm tên(): chuỗi
+    hàm mô_tả(): chuỗi
+        trả về này.tên() + " có diện tích " + chuỗi(này.diện_tích())
+    hết
+hết
+
+lớp Tròn thực_hiện Hình_học
+    hàm khởi_tạo(r)
+        này.r = r
+    hết
+    hàm diện_tích()
+        trả về 3 * này.r * này.r
+    hết
+    hàm tên()
+        trả về "hình tròn"
+    hết
+hết
+
+lớp Vuông thực_hiện Hình_học
+    hàm khởi_tạo(c)
+        này.c = c
+    hết
+    hàm diện_tích()
+        trả về này.c * này.c
+    hết
+    hàm tên()
+        trả về "hình vuông"
+    hết
+    hàm mô_tả()
+        trả về "vuông cạnh " + chuỗi(này.c)
+    hết
+hết
+
+lớp Vuông_to kế_thừa Vuông
+hết
+
+hàm in_hết(ds: danh_sách[Hình_học])
+    lặp mỗi h trong ds làm
+        in(h.mô_tả())
+    hết
+hết
+in_hết([Tròn(2), Vuông(3)])
+in(thuộc_lớp(Tròn(1), Hình_học), thuộc_lớp(Vuông_to(2), Hình_học), thuộc_lớp(5, Hình_học))
+
+# giao diện kế thừa giao diện
+giao_diện Có_tên
+    hàm tên(): chuỗi
+hết
+giao_diện Con_vật kế_thừa Có_tên
+    hàm kêu(): chuỗi
+    hàm chào(): chuỗi
+        trả về this_ten(này)
+    hết
+hết
+hàm this_ten(x)
+    trả về x.tên() + " kêu " + x.kêu()
+hết
+lớp Mèo thực_hiện Con_vật
+    hàm tên() trả về "Mèo" hết
+    hàm kêu() trả về "meo" hết
+hết
+in(Mèo().chào(), thuộc_lớp(Mèo(), Có_tên))
+
+# hàm tổng quát
+hàm lớn_nhất[T](ds: danh_sách[T]): T
+    đặt m: T = ds[0]
+    lặp mỗi x trong ds làm
+        nếu x > m thì m = x hết
+    hết
+    trả về m
+hết
+in(lớn_nhất([3, 9, 2]), lớn_nhất(["b", "c", "a"]), lớn_nhất([1, 2.5]))
+đặt lẫn = [1]
+thêm(lẫn, "a")
+thử
+    lớn_nhất(lẫn)
+bắt e
+    in(e)
+hết
+
+hàm tổng_dt[T: Hình_học](ds: danh_sách[T]): số
+    đặt t = 0
+    lặp mỗi h trong ds làm t = t + h.diện_tích() hết
+    trả về t
+hết
+in(tổng_dt([Tròn(1), Vuông(2)]))
+thử
+    tổng_dt(lẫn)
+bắt e
+    in(e)
+hết
+
+hàm cặp[A, B](a: A, b: B): danh_sách
+    trả về [a, b]
+hết
+in(cặp(1, "x"), cặp("y", đúng))
+
+hàm đầu[T](ds: danh_sách[T]): T?
+    nếu độ_dài(ds) == 0 thì trả về rỗng hết
+    trả về ds[0]
+hết
+in(đầu([7, 8]), đầu([]))
+
+# danh sách có kiểu phần tử
+đặt ds: danh_sách[số] = [1, 2]
+thêm(ds, 3)
+ds.thêm(4)
+in(ds)
+đặt chữ = "năm"
+đặt x = chữ
+thử
+    thêm(ds, x)
+bắt e
+    in(e)
+hết
+thử
+    ds[0] = x
+bắt e
+    in(e)
+hết
+in(ds)
+
+# kiểu liệt kê thực hiện giao diện
+kiểu_liệt_kê Màu thực_hiện Có_tên
+    Đỏ
+    Xanh
+    hàm tên()
+        khớp này
+            trường_hợp Đỏ thì trả về "đỏ"
+            trường_hợp Xanh thì trả về "xanh"
+        hết
+    hết
+hết
+in(Màu.Đỏ.tên(), thuộc_lớp(Màu.Xanh, Có_tên))
+
+# lớp thiếu hàm (lớp cha không biết lúc kiểm tra -> báo lúc chạy)
+đặt Cha = Tròn
+thử
+    lớp Hỏng kế_thừa Cha thực_hiện Con_vật
+    hết
+bắt e
+    in(e)
+hết
+
+# từ khóa mới vẫn dùng được làm tên biến
+đặt giao_diện_cu = 1
+đặt thực_hiện = 2
+in(giao_diện_cu + thực_hiện)

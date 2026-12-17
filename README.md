@@ -101,6 +101,7 @@ go build -trimpath -ldflags="-s -w" -o vietlang.exe .
 | `x++` / `x--` | Có (dùng làm câu lệnh riêng) |
 | Khai báo kiểu tùy chọn `đặt x: nguyên = 1`, `hàm f(a: số): chuỗi`, `danh_sách[số]`, `chuỗi?` | Có từ 1.4: báo lỗi sai kiểu trước khi chạy và khi chạy; `--kiem-tra` |
 | `kiểu_liệt_kê` có dữ liệu, `khớp … trường_hợp` tách dữ liệu, `Kết_quả` với `thành_công` / `thất_bại`, dấu `?` và `??`, `hằng` | Có (giai đoạn 2): báo thiếu trường hợp trước khi chạy |
+| `giao_diện` (như trait) và `thực_hiện`, hàm tổng quát `hàm f[T: Giao_diện](x: T)`, danh sách có kiểu phần tử | Có (giai đoạn 3): báo thiếu hàm, sai kiểu tổng quát trước khi chạy |
 | File văn bản và nhị phân, JSON, regex, base64, sha256 | Có |
 | Số cố định `nguyên32`, `thực32`… và mảng số liền khối | Có |
 | HTTP (máy khách + máy chủ web), TCP socket | Có |

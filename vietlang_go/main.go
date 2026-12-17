@@ -476,6 +476,10 @@ func collectImports(stmts []Stmt, add func(line int, p string, literal bool)) {
 				for _, m := range n.methods {
 					walkS(m.body)
 				}
+			case *IfaceDef:
+				for _, m := range n.defaults {
+					walkS(m.body)
+				}
 			case *Match:
 				walkE(n.subj)
 				for _, a := range n.arms {

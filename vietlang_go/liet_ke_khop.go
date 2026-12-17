@@ -45,6 +45,7 @@ type EnumDef struct {
 	variants []EnumVariantDef
 	methods  []MethodDef
 	sym      Sym
+	ifaces   []Expr // thực_hiện ...
 }
 
 type EnumVariantDef struct {
@@ -132,9 +133,15 @@ func (ps *Parser) cauLenhMoi() Stmt {
 		}
 	case laTu(tok, "kiểu_liệt_kê"):
 		t1, t2 := ps.peekN(1), ps.peekN(2)
-		if t1.kind == tId && (t2.kind == tNl || t2.kind == tEOF) {
+		if t1.kind == tId && (t2.kind == tNl || t2.kind == tEOF || laTu(t2, "thực_hiện")) {
 			ps.next()
 			return ps.enumDef(line)
+		}
+	case laTu(tok, "giao_diện"):
+		t1, t2 := ps.peekN(1), ps.peekN(2)
+		if t1.kind == tId && (t2.kind == tNl || t2.kind == tEOF || (t2.kind == tKw && t2.s == "kế_thừa")) {
+			ps.next()
+			return ps.giaoDienDef(line)
 		}
 	case laTu(tok, "khớp"):
 		if ps.laKhop() {
@@ -183,6 +190,7 @@ func (ps *Parser) laKhop() bool {
 func (ps *Parser) enumDef(line int) Stmt {
 	name := ps.next().s
 	ed := &EnumDef{line: line, name: name, sym: symOf(name)}
+	ed.ifaces = ps.thucHien()
 	seen := map[string]bool{}
 	for {
 		ps.skipSep()
@@ -195,12 +203,8 @@ func (ps *Parser) enumDef(line int) Stmt {
 			continue
 		}
 		if ps.isKw("hàm") && ps.peekN(1).kind == tId {
-			ps.next()
-			mname := ps.next().s
-			params, ptypes := ps.params()
-			ret := ps.kieuTraVe()
-			mbody := ps.funcBody()
-			ed.methods = append(ed.methods, MethodDef{mname, params, mbody, ps.fnInfo(params, mbody, ptypes, ret)})
+			h := ps.docHam(ps.next().line, false)
+			ed.methods = append(ed.methods, MethodDef{h.name, h.params, h.body, h.info})
 			continue
 		}
 		t := ps.peek()
@@ -352,6 +356,7 @@ type EnumType struct {
 	variants []*EnumVariant
 	byName   map[string]*EnumVariant // tên có dấu và không dấu
 	methods  map[string]*Func
+	ifaces   []*Iface
 }
 
 type EnumVariant struct {
@@ -655,6 +660,11 @@ func (it *Interp) execEnum(s *EnumDef, env *Env) {
 	for _, m := range s.methods {
 		t.methods[canon(m.name)] = &Func{name: m.name, params: m.params, body: m.body, env: env, mod: it.curMod, info: m.info}
 	}
+	if len(s.ifaces) > 0 {
+		t.ifaces = it.thucHienGiaoDien("Kiểu liệt kê", s.name, s.ifaces, env, s.line,
+			func(n string) *Func { return t.methods[n] },
+			func(n string, f *Func) { t.methods[n] = f })
+	}
 	env.setLocal(s.sym, t)
 }
 
@@ -792,8 +802,8 @@ func (it *Interp) runFuncProp(f *Func, env *Env, line int) (res Value) {
 	}()
 	if sig != nil {
 		res = sig.v
-		if f.info.ret != nil && !khop(res, f.info.ret) {
-			it.fail(sig.line, "Hàm '%s' phải trả về kiểu %s nhưng dấu ? trả về %s", f.name, f.info.ret, it.moTa(res))
+		if f.info.ret != nil && !khopB(res, f.info.ret, env.tv) {
+			it.fail(sig.line, "Hàm '%s' phải trả về kiểu %s nhưng dấu ? trả về %s", f.name, moTaKieuB(f.info.ret, env.tv), it.moTa(res))
 		}
 	}
 	return res
