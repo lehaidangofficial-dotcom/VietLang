@@ -145,6 +145,9 @@ func (it *Interp) execStmt(st Stmt, env *Env) int {
 		var v Value
 		if s.val != nil {
 			v = it.eval(s.val, env)
+			if s.kieu != nil && !khop(v, s.kieu) {
+				it.fail(s.line, "Biến '%s' khai báo kiểu %s nhưng nhận %s", s.name, s.kieu, it.moTa(v))
+			}
 		}
 		env.setLocal(s.sym, v)
 	case *Assign:
@@ -227,6 +230,14 @@ func (it *Interp) tryBody(body []Stmt, env *Env) (ctl int, msg string, caught bo
 
 func (it *Interp) assign(s *Assign, env *Env) {
 	val := it.eval(s.val, env)
+	if s.kieu != nil && !khop(val, s.kieu) {
+		switch t := s.target.(type) {
+		case *Var:
+			it.fail(s.line, "Biến '%s' có kiểu %s, không gán được %s", t.name, s.kieu, it.moTa(val))
+		default:
+			it.fail(s.line, "Phần tử của danh sách / từ điển cần kiểu %s nhưng được gán %s", s.kieu, it.moTa(val))
+		}
+	}
 	switch t := s.target.(type) {
 	case *Var:
 		owner := env.owner(t.sym)
@@ -242,6 +253,9 @@ func (it *Interp) assign(s *Assign, env *Env) {
 	case *Index:
 		obj := it.eval(t.obj, env)
 		idx := it.eval(t.idx, env)
+		if s.kieuKhoa != nil && !khop(idx, s.kieuKhoa) {
+			it.fail(s.line, "Khóa của từ điển cần kiểu %s nhưng nhận %s", s.kieuKhoa, it.moTa(idx))
+		}
 		it.setIndex(obj, idx, val, s.line)
 	}
 }
@@ -360,10 +374,23 @@ func (it *Interp) execClass(s *ClassDef, env *Env) {
 		ms[canon(m.name)] = &Func{name: m.name, params: m.params, body: m.body, env: env, mod: it.curMod, info: m.info}
 	}
 	var fs []classField
+	var ft map[string]*Kieu
+	if parent != nil && parent.ftypes != nil {
+		ft = map[string]*Kieu{}
+		for k, v := range parent.ftypes {
+			ft[k] = v
+		}
+	}
 	for _, f := range s.fields {
 		fs = append(fs, classField{f, env, it.curMod})
+		if f.kieu != nil {
+			if ft == nil {
+				ft = map[string]*Kieu{}
+			}
+			ft[f.name] = f.kieu
+		}
 	}
-	env.setLocal(s.sym, &Class{name: s.name, parent: parent, methods: ms, it: it, fields: fs})
+	env.setLocal(s.sym, &Class{name: s.name, parent: parent, methods: ms, it: it, fields: fs, ftypes: ft})
 }
 
 // ---------------------------------------------------------------- Mô đun
@@ -1170,6 +1197,9 @@ func (it *Interp) getAttr(obj Value, name string, line int) Value {
 func (it *Interp) setAttr(obj Value, name string, val Value, line int) {
 	switch o := obj.(type) {
 	case *Object:
+		if o.cls.ftypes != nil {
+			it.kiemThuocTinh(o, name, val, line)
+		}
 		o.setAttr(name, val)
 	case *Module:
 		o.env.setLocalName(name, val)
@@ -1220,6 +1250,9 @@ func (it *Interp) callFunc(f *Func, args []Value, line int, bm *Bound) Value {
 			env.setLocal(symSuper, nil)
 		}
 	}
+	if f.info.typed {
+		it.kiemThamSo(f, args, line)
+	}
 	for i, p := range f.info.psyms {
 		env.setLocal(p, args[i])
 	}
@@ -1257,6 +1290,9 @@ func (it *Interp) callDirect(f *Func, n *Call, caller *Env) Value {
 		env.vals = append(env.vals, it.eval(a, caller))
 	}
 	env.syms = append(env.syms[:0], f.info.psyms...)
+	if f.info.typed {
+		it.kiemThamSo(f, env.vals, n.line)
+	}
 	return it.runFunc(f, env, n.line)
 }
 
@@ -1275,6 +1311,9 @@ func (it *Interp) runFunc(f *Func, env *Env, line int) Value {
 	saved := it.curMod
 	it.curMod = f.mod
 	ctl := it.execBlock(f.body, env)
+	if f.info.ret != nil {
+		it.kiemTraVe(f, ctl, line)
+	}
 	it.curMod = saved
 	it.depth--
 	if f.info.recycle {
@@ -1289,6 +1328,25 @@ func (it *Interp) runFunc(f *Func, env *Env, line int) Value {
 		it.fail(line, "'thoát' và 'tiếp' chỉ dùng được bên trong vòng lặp")
 	}
 	return nil
+}
+
+// kiemTraVe: hàm có khai báo kiểu trả về. Lỗi báo ở dòng 'trả về' (hoặc dòng gọi hàm
+// nếu hàm chạy hết mà không trả về gì).
+func (it *Interp) kiemTraVe(f *Func, ctl int, line int) {
+	var v Value
+	if ctl == ctlReturn {
+		v = it.retVal
+	} else if ctl != ctlNone {
+		return
+	}
+	if khop(v, f.info.ret) {
+		return
+	}
+	if ctl == ctlReturn {
+		it.retVal = nil
+		it.fail(it.flowLine, "Hàm '%s' phải trả về kiểu %s nhưng trả về %s", f.name, f.info.ret, it.moTa(v))
+	}
+	it.fail(line, "Hàm '%s' phải trả về kiểu %s nhưng chạy hết mà không 'trả về' giá trị nào", f.name, f.info.ret)
 }
 
 func (it *Interp) call(f Value, args []Value, line int) Value {
@@ -1332,6 +1390,9 @@ func (it *Interp) initFields(cls *Class, obj *Object) {
 			saved := it.curMod
 			it.curMod = f.mod
 			v = it.eval(f.def.val, f.env)
+			if f.def.kieu != nil && !khop(v, f.def.kieu) {
+				it.fail(f.def.line, "Thuộc tính '%s' của lớp '%s' khai báo kiểu %s nhưng nhận %s", f.def.name, cls.name, f.def.kieu, it.moTa(v))
+			}
 			it.curMod = saved
 		}
 		obj.setAttr(f.def.name, v)

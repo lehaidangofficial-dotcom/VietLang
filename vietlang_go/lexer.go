@@ -107,7 +107,7 @@ func intern(s string) string {
 var ops2 = map[string]bool{"==": true, "!=": true, "<=": true, ">=": true, "**": true, "//": true,
 	"+=": true, "-=": true, "*=": true, "/=": true, "%=": true}
 
-const ops1 = "+-*/%<>=()[]{},:;."
+const ops1 = "+-*/%<>=()[]{},:;.|?"
 
 func isDigitR(r rune) bool { return r >= '0' && r <= '9' }
 

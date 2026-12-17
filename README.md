@@ -99,6 +99,7 @@ go build -trimpath -ldflags="-s -w" -o vietlang.exe .
 | Gọi hàm kiểu phương thức `ds.độ_dài()`, `s.chữ_hoa()` | Có |
 | Bắt lỗi `thử … bắt … hết`, mô đun `nạp` | Có |
 | `x++` / `x--` | Có (dùng làm câu lệnh riêng) |
+| Khai báo kiểu tùy chọn `đặt x: nguyên = 1`, `hàm f(a: số): chuỗi`, `danh_sách[số]`, `chuỗi?` | Có từ 1.4: báo lỗi sai kiểu trước khi chạy và khi chạy; `--kiem-tra` |
 | File văn bản và nhị phân, JSON, regex, base64, sha256 | Có |
 | Số cố định `nguyên32`, `thực32`… và mảng số liền khối | Có |
 | HTTP (máy khách + máy chủ web), TCP socket | Có |
@@ -112,6 +113,8 @@ go build -trimpath -ldflags="-s -w" -o vietlang.exe .
 | Quản lý gói (`--goi cai/ds/go`) | Có, chỉ qua https, kiểm mã băm khi nạp (chưa có kho gói chung) |
 | Tô màu cú pháp cho VS Code | Có (`cong_cu/vscode-vietlang`) |
 | Dịch ra mã máy (biên dịch thật) | **Chưa có.** Hiện là bộ thông dịch, tốc độ cỡ Python |
+
+Các bước tiếp theo để VietLang có những gì Rust có: xem [`LO_TRINH_RUST.md`](LO_TRINH_RUST.md).
 
 ## Tài liệu
 

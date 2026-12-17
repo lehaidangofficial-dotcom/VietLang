@@ -92,11 +92,14 @@ type Let struct {
 	name string
 	val  Expr
 	sym  Sym
+	kieu *Kieu // kiểu khai báo (nil = không khai báo)
 }
 type Assign struct {
-	line   int
-	target Expr
-	val    Expr
+	line     int
+	target   Expr
+	val      Expr
+	kieu     *Kieu // do bộ kiểm tra kiểu gắn vào: kiểu của biến / phần tử được gán
+	kieuKhoa *Kieu // gán vào từ_điển[K, V]: kiểu khóa
 }
 type ExprStmt struct {
 	line int
@@ -168,6 +171,7 @@ type FieldDef struct {
 	line int
 	name string
 	val  Expr // nil: giá trị rỗng
+	kieu *Kieu
 }
 type Import struct {
 	line  int
@@ -213,6 +217,31 @@ func parseSource(src string) (prog []Stmt, err *VietError) {
 	toks := lex(src)
 	ps := &Parser{t: toks}
 	prog = ps.parseProgram()
+	if loi := kiemTraKieu(prog); len(loi) > 0 {
+		e := *loi[0]
+		if len(loi) > 1 {
+			e.Msg += fmt.Sprintf("\n(còn %d lỗi kiểu khác; xem hết bằng: vietlang --kiem-tra tên_file.viet)", len(loi)-1)
+		}
+		err = &e
+	}
+	return
+}
+
+// phanTichVaKiemTra: như parseSource nhưng trả về đủ mọi lỗi kiểu (cho lệnh --kiem-tra).
+func phanTichVaKiemTra(src string) (prog []Stmt, loi []*VietError) {
+	defer func() {
+		if r := recover(); r != nil {
+			if ve, ok := r.(*VietError); ok {
+				loi = []*VietError{ve}
+				return
+			}
+			panic(r)
+		}
+	}()
+	toks := lex(src)
+	ps := &Parser{t: toks}
+	prog = ps.parseProgram()
+	loi = kiemTraKieu(prog)
 	return
 }
 
@@ -383,13 +412,18 @@ func (ps *Parser) statement() Stmt {
 		case "đặt":
 			ps.next()
 			name := ps.expectId("biến sau 'đặt'")
+			var k *Kieu
+			if ps.isOp(":") {
+				ps.next()
+				k = ps.kieu("cho biến '" + name + "'")
+			}
 			var val Expr
 			if ps.isOp("=") {
 				ps.next()
 				ps.skipNl()
 				val = ps.expr()
 			}
-			return &Let{line, name, val, symOf(name)}
+			return &Let{line, name, val, symOf(name), k}
 		case "nếu":
 			ps.next()
 			return ps.ifTail(line)
@@ -406,9 +440,10 @@ func (ps *Parser) statement() Stmt {
 			if ps.peekN(1).kind == tId {
 				ps.next()
 				name := ps.next().s
-				params := ps.params()
+				params, ptypes := ps.params()
+				ret := ps.kieuTraVe()
 				body := ps.funcBody()
-				return &FuncDef{line, name, params, body, symOf(name), newFnInfo(params, body)}
+				return &FuncDef{line, name, params, body, symOf(name), ganKieuHam(newFnInfo(params, body), ptypes, ret)}
 			}
 		case "trả":
 			ps.next()
@@ -446,20 +481,26 @@ func (ps *Parser) statement() Stmt {
 				if ps.isKw("hàm") && ps.peekN(1).kind == tId {
 					ps.next()
 					mname := ps.next().s
-					params := ps.params()
+					params, ptypes := ps.params()
+					ret := ps.kieuTraVe()
 					mbody := ps.funcBody()
-					methods = append(methods, MethodDef{mname, params, mbody, newFnInfo(params, mbody)})
+					methods = append(methods, MethodDef{mname, params, mbody, ganKieuHam(newFnInfo(params, mbody), ptypes, ret)})
 				} else if ps.isKw("đặt") {
 					// thuộc tính có giá trị ban đầu: mỗi đối tượng mới nhận một bản riêng
 					fline := ps.next().line
 					fname := ps.expectId("thuộc tính sau 'đặt'")
+					var fk *Kieu
+					if ps.isOp(":") {
+						ps.next()
+						fk = ps.kieu("cho thuộc tính '" + fname + "'")
+					}
 					var fval Expr
 					if ps.isOp("=") {
 						ps.next()
 						ps.skipNl()
 						fval = ps.expr()
 					}
-					fields = append(fields, FieldDef{fline, fname, fval})
+					fields = append(fields, FieldDef{fline, fname, fval, fk})
 				} else {
 					ps.fail(fmt.Sprintf("Trong 'lớp' chỉ được khai báo hàm (hàm tên(...) ... hết) hoặc thuộc tính (đặt tên = giá_trị), nhưng gặp %s",
 						ps.desc(ps.peek())), nil)
@@ -510,7 +551,7 @@ func (ps *Parser) statement() Stmt {
 			if opText != "=" {
 				rhs = &Bin{line, opByText[opText[:len(opText)-1]], e, rhs}
 			}
-			return &Assign{line, e, rhs}
+			return &Assign{line, e, rhs, nil, nil}
 		case "++", "--":
 			// x++ / x-- : viết tắt của x += 1 / x -= 1
 			switch e.(type) {
@@ -520,7 +561,7 @@ func (ps *Parser) statement() Stmt {
 			}
 			op := opByText[tok.s[:1]]
 			ps.next()
-			return &Assign{line, e, &Bin{line, op, e, &Lit{line, int64(1)}}}
+			return &Assign{line, e, &Bin{line, op, e, &Lit{line, int64(1)}}, nil, nil}
 		}
 	}
 	return &ExprStmt{line, e}
@@ -572,10 +613,11 @@ func (ps *Parser) forStmt(line int) Stmt {
 	return &For{line, v, a, b, step, body, symOf(v)}
 }
 
-func (ps *Parser) params() []string {
+func (ps *Parser) params() ([]string, []*Kieu) {
 	ps.expectOp("(", " sau tên hàm")
 	ps.depth++
 	var out []string
+	var types []*Kieu
 	if !ps.isOp(")") {
 		for {
 			name := ps.expectId("cho tham số")
@@ -585,6 +627,12 @@ func (ps *Parser) params() []string {
 				}
 			}
 			out = append(out, name)
+			var k *Kieu
+			if ps.isOp(":") {
+				ps.next()
+				k = ps.kieu("cho tham số '" + name + "'")
+			}
+			types = append(types, k)
 			if ps.isOp(",") {
 				ps.next()
 				continue
@@ -594,7 +642,7 @@ func (ps *Parser) params() []string {
 	}
 	ps.expectOp(")", " để đóng danh sách tham số")
 	ps.depth--
-	return out
+	return out, types
 }
 
 func (ps *Parser) funcBody() []Stmt {
@@ -795,9 +843,10 @@ func (ps *Parser) primary() Expr {
 			return &Lit{line, nil}
 		case "hàm":
 			ps.next()
-			params := ps.params()
+			params, ptypes := ps.params()
+			ret := ps.kieuTraVe()
 			body := ps.funcBody()
-			return &Lambda{line, params, body, newFnInfo(params, body)}
+			return &Lambda{line, params, body, ganKieuHam(newFnInfo(params, body), ptypes, ret)}
 		}
 	case tOp:
 		switch tok.s {

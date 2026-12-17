@@ -4,6 +4,10 @@ package main
 type FnInfo struct {
 	psyms   []Sym // số hiệu của các tham số
 	recycle bool  // thân hàm không tạo closure -> Env có thể tái sử dụng sau khi gọi xong
+	// kiểu khai báo (mới 1.4); typed = có ít nhất một khai báo kiểu
+	typed  bool
+	ptypes []*Kieu
+	ret    *Kieu
 }
 
 func newFnInfo(params []string, body []Stmt) *FnInfo {

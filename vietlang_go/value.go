@@ -39,6 +39,7 @@ type Class struct {
 	methods map[string]*Func
 	it      *Interp
 	fields  []classField
+	ftypes  map[string]*Kieu // thuộc tính có khai báo kiểu (gồm cả của lớp cha), nil = không có
 }
 
 // classField: thuộc tính khai báo trong thân lớp, tính lại cho từng đối tượng mới.
