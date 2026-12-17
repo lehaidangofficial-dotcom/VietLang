@@ -14,7 +14,7 @@ Mục tiêu: VietLang có dần các điểm mạnh của Rust (bắt lỗi trư
 | Biến bất biến mặc định (`let` / `let mut`) | Một phần | `hằng` không gán lại được (giai đoạn 2); biến thường vẫn gán lại được để mã cũ chạy |
 | `trait` và generic | **Có** | `giao_diện`, `thực_hiện`, hàm mặc định, hàm tổng quát `[T: Ràng_buộc]` (giai đoạn 3) |
 | Cargo: kiểm thử tích hợp, định dạng mã, quản lý thư viện | Có | `kiểm_thử`, `--kiem-thu`, `--dinh-dang`, `vietlang.json` (giai đoạn 4) |
-| FFI gọi thư viện C | Một phần | Chỉ Windows, chỉ tham số nguyên / con trỏ. Giai đoạn 5 |
+| FFI gọi thư viện C | **Có** | `hàm_c` có kiểu (số thực, chuỗi, struct theo giá trị và con trỏ), hàm gọi lại, Windows / Linux / macOS (giai đoạn 5) |
 | Đa luồng thật, an toàn dữ liệu | Một phần | Có luồng, kênh, khóa nhưng có khóa toàn cục (giống Python). Giai đoạn 6 |
 | Dịch ra mã máy, chạy nhanh như C | Chưa | Hiện là bộ thông dịch, tốc độ cỡ Python. Giai đoạn 7 |
 | An toàn bộ nhớ | **Có** | VietLang dùng bộ dọn rác và kiểm tra chỉ số, nên không có lỗi tràn bộ nhớ, con trỏ treo (trừ khi gọi DLL) |
@@ -34,7 +34,7 @@ Chi tiết: mục 13.10 trong `DacTa_VietLang.md`.
 
 **4. Bộ công cụ như Cargo (đã làm).** Khối `kiểm_thử "tên" … hết` với `khẳng_định_bằng`… và lệnh `--kiem-thu` (như `cargo test`); `--dinh-dang` tự sắp lề mã (như `cargo fmt`); `--tao-du-an`, `--chay` và file `vietlang.json` ghi thư viện dùng kèm, khóa bằng mã băm sha256 (như `Cargo.toml` + `Cargo.lock`). Kho thư viện chung trên mạng cần chỗ lưu trữ: bạn quyết sau. Chi tiết: mục 13.12 trong `DacTa_VietLang.md`.
 
-**5. Gọi thư viện C đầy đủ (vừa, phải thử trên từng hệ điều hành).** Tham số số thực, hàm gọi ngược (callback), cấu trúc (struct); thêm Linux (`.so`) và macOS.
+**5. Gọi thư viện C đầy đủ (đã làm).** `hàm_c(thư_viện, "tên", [kiểu], kiểu_trả_về)` có tham số và kết quả số thực, chuỗi, cấu trúc (`cấu_trúc_c`, truyền theo giá trị hoặc con trỏ, lồng nhau, có mảng), hàm gọi lại (`gọi_lại`, kể cả khi C gọi từ luồng khác). Chạy trên Windows, Linux, macOS mà không cần trình biên dịch C; kiểm tra tự động trên cả ba hệ điều hành. Chi tiết: mục 13.3 trong `DacTa_VietLang.md`.
 
 **6. Đa luồng thật (khó).** Bỏ khóa toàn cục để các luồng tính toán song song thật. Giữ an toàn theo cách của Rust nhưng đơn giản hơn: giữa các luồng chỉ gửi giá trị qua `kênh` hoặc dùng biến `hằng`; bộ kiểm tra báo lỗi khi hai luồng cùng sửa một biến mà không có khóa.
 

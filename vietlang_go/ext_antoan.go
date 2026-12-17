@@ -5,7 +5,7 @@ package main
 // Dùng khi chạy mã .viet của người khác mà mình chưa tin. Ở chế độ này chương trình:
 //   - không được ghi, xóa file hay tạo thư mục;
 //   - không được chạy chương trình khác, đọc biến môi trường;
-//   - không được gọi DLL hay đọc bộ nhớ qua con trỏ;
+//   - không được gọi DLL / thư viện C hay đọc, ghi bộ nhớ qua con trỏ;
 //   - không được dùng mạng (HTTP, TCP, máy chủ web);
 //   - chỉ được đọc file và nạp mô đun nằm trong thư mục của chương trình (kể cả thư mục con).
 // Tính toán, chuỗi, danh sách, JSON, regex, luồng... vẫn dùng bình thường.
@@ -24,6 +24,7 @@ var safeBlocked = []string{
 	"ghi_file", "thêm_vào_file", "ghi_byte", "xóa_file", "tạo_thư_mục",
 	"chạy_lệnh", "biến_môi_trường",
 	"nạp_dll", "gọi_dll", "đọc_chuỗi_con_trỏ",
+	"nạp_thư_viện", "hàm_c", "gọi_lại", "đọc_bộ_nhớ", "ghi_bộ_nhớ", "đọc_cấu_trúc", "địa_chỉ",
 	"http_lấy", "http_gửi", "http_yêu_cầu", "máy_chủ_http", "http_phục_vụ",
 	"tcp_kết_nối", "tcp_lắng_nghe", "tcp_chấp_nhận",
 	"chụp_cửa_sổ",

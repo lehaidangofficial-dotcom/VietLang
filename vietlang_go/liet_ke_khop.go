@@ -435,6 +435,16 @@ type extAttr interface {
 	extGetAttr(it *Interp, name string, line int) (Value, bool)
 }
 
+// extSetAttr: giá trị mở rộng cho phép gán thuộc tính (vd: trường của cấu_trúc_c).
+type extSetAttr interface {
+	extSetAttr(it *Interp, name string, val Value, line int) bool
+}
+
+// extCallable: giá trị mở rộng gọi được như hàm (vd: cấu_trúc_c tạo giá trị mới).
+type extCallable interface {
+	extCall(it *Interp, args []Value, line int) Value
+}
+
 func (t *EnumType) extGetAttr(it *Interp, name string, line int) (Value, bool) {
 	if v := t.find(name); v != nil {
 		if v.unit != nil {

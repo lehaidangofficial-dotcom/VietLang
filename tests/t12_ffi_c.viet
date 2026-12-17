@@ -1,0 +1,95 @@
+# Giai đoạn 5: gọi thư viện C có kiểu, chạy trên Windows, Linux và macOS.
+# "c" và "m" là thư viện C chuẩn của hệ điều hành (msvcrt.dll, libc.so.6, libSystem).
+đặt c = nạp_thư_viện("c")
+đặt m = nạp_thư_viện("m")
+
+# số thực vào, số thực ra
+đặt sin = hàm_c(m, "sin", ["thực"], "thực")
+đặt pow = hàm_c(m, "pow", ["thực", "thực"], "thực")
+in(sin(0), làm_tròn(sin(1.0), 6), pow(2, 10), pow(2.5, 2))
+đặt floor = hàm_c(m, "floor", ["thực64"], "thực64")
+in(floor(-2.5))
+
+# số nguyên, chuỗi
+in(hàm_c(c, "abs", ["nguyên32"], "nguyên32")(-42))
+in(hàm_c(c, "strlen", ["chuỗi"], "kích_thước")("xin chào"))
+đặt strtol = hàm_c(c, "strtol", ["chuỗi", "con_trỏ", "nguyên32"], "dài")
+in(strtol("ff", rỗng, 16), strtol("-123", rỗng, 10))
+đặt getenv = hàm_c(c, "getenv", ["chuỗi"], "chuỗi")
+in(getenv("BIEN_KHONG_CO_THAT_KHONG_123"))
+
+# cấu trúc trả về theo giá trị
+đặt div_t = cấu_trúc_c("div_t", ["thương: nguyên32", "dư: nguyên32"])
+đặt div = hàm_c(c, "div", ["nguyên32", "nguyên32"], div_t)
+đặt r = div(17, 5)
+in(r, r.thương, r.dư, div_t.cỡ, cỡ_c(div_t))
+
+# cấu trúc truyền theo giá trị (cabs trên Linux/macOS, _cabs trên Windows)
+đặt Phức = cấu_trúc_c("Phức", ["thực: thực64", "ảo: thực64"])
+đặt cabs = rỗng
+thử
+    cabs = hàm_c(m, "cabs", [Phức], "thực")
+bắt e
+    cabs = hàm_c(m, "_cabs", [Phức], "thực")
+hết
+in(cabs(Phức(3, 4)), cabs(Phức(0, -2)))
+
+# cấu trúc qua con trỏ: C ghi vào, VietLang đọc ra
+đặt Điểm = cấu_trúc_c("Điểm", ["x: nguyên32", "y: nguyên32", "tên: nguyên8[8]", "w: thực64"])
+đặt a = Điểm(1, 2, [65, 66], 0.5)
+đặt b = Điểm()
+đặt memcpy = hàm_c(c, "memcpy", ["con_trỏ", "con_trỏ", "kích_thước"], "con_trỏ")
+memcpy(b, a, Điểm.cỡ)
+in(b, Điểm.cỡ)
+b.x = 10
+b.tên[2] = 67
+b.w += 1
+in(b.x, b.tên, độ_dài(b.tên), b.w, a.x)
+# đọc_cấu_trúc: chép cấu trúc từ một con trỏ
+đặt p = memcpy(b, a, Điểm.cỡ)
+in(đọc_cấu_trúc(Điểm, p))
+# cấu trúc lồng nhau: trường kiểu cấu trúc viết dạng [tên, kiểu]
+đặt Hộp = cấu_trúc_c("Hộp", [["góc", Điểm], "số: không_dấu16"])
+đặt h = Hộp(a, 65535)
+h.góc.y = 99
+in(h.góc.y, h.số, a.y, Hộp.cỡ)
+
+# hàm gọi lại: qsort gọi lại hàm VietLang để so sánh
+đặt ds = mảng_số("nguyên32", [5, 3, 9, 1, 7, -4])
+hàm so_sánh(pa, pb)
+    trả về đọc_bộ_nhớ(pa, "nguyên32") - đọc_bộ_nhớ(pb, "nguyên32")
+hết
+đặt qsort = hàm_c(c, "qsort", ["con_trỏ", "kích_thước", "kích_thước", "con_trỏ"], "rỗng")
+qsort(ds, độ_dài(ds), 4, gọi_lại(so_sánh, ["con_trỏ", "con_trỏ"], "nguyên32"))
+in(ds)
+đặt giảm = gọi_lại(hàm(pa, pb) trả về so_sánh(pb, pa) hết, ["con_trỏ", "con_trỏ"], "nguyên32")
+qsort(ds, độ_dài(ds), 4, giảm)
+in(ds)
+# lỗi trong hàm gọi lại được báo lại ở chỗ gọi
+thử
+    qsort(ds, 2, 4, gọi_lại(hàm(pa, pb) trả về 1 / 0 hết, ["con_trỏ", "con_trỏ"], "nguyên32"))
+bắt e
+    in("bắt được:", e)
+hết
+
+# đọc / ghi bộ nhớ
+đặt buf = mảng_số("thực64", 3)
+ghi_bộ_nhớ(địa_chỉ(buf), "thực64", 2.5, 1)
+in(buf, đọc_bộ_nhớ(địa_chỉ(buf), "thực64", 1), địa_chỉ(buf) == memcpy(buf, buf, 0))
+
+# báo lỗi rõ ràng
+thử
+    hàm_c(c, "abs", ["số_lạ"], "nguyên32")
+bắt e
+    in(e)
+hết
+thử
+    hàm_c(c, "abs", ["nguyên32"], "nguyên32")("a")
+bắt e
+    in(e)
+hết
+thử
+    Điểm(1, 2, 3, 4, 5)
+bắt e
+    in(e)
+hết

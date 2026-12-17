@@ -1240,6 +1240,10 @@ func (it *Interp) setAttr(obj Value, name string, val Value, line int) {
 		}
 		o.env.setLocalName(name, val)
 	default:
+		it.callLine = line
+		if es, ok := obj.(extSetAttr); ok && es.extSetAttr(it, name, val, line) {
+			return
+		}
 		it.fail(line, "Không thể gán thuộc tính '%s' cho giá trị loại %s", name, loai(obj))
 	}
 }
@@ -1426,6 +1430,9 @@ func (it *Interp) call(f Value, args []Value, line int) Value {
 		}
 		it.callLine = line
 		return fn.fn(it, args)
+	case extCallable:
+		it.callLine = line
+		return fn.extCall(it, args, line)
 	}
 	it.fail(line, "Giá trị loại %s không phải là hàm nên không thể gọi", loai(f))
 	return nil

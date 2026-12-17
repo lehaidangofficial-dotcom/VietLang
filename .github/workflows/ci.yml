@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -43,6 +43,16 @@ jobs:
       - name: Chạy bộ kiểm tra .viet
         shell: bash
         run: sh tests/chay_kiem_tra.sh ./vietlang_test.exe
+      - name: Gọi thư viện C khi biên dịch không có cgo (giống bản phát hành)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          cd vietlang_go
+          CGO_ENABLED=0 go build -trimpath -o ../vietlang_khong_cgo .
+          cd ..
+          ./vietlang_khong_cgo tests/t12_ffi_c.viet > tests/_ffi.txt 2>&1
+          diff tests/t12_ffi_c.expected tests/_ffi.txt
+          rm -f tests/_ffi.txt vietlang_khong_cgo
       - name: Chạy khối kiểm_thử và kiểm tra định dạng mã
         shell: bash
         run: |
