@@ -19,6 +19,21 @@ DONG GOI THANH .EXE RIENG (chay tren may khac khong can vietlang.exe):
 
   vietlang.exe --dong-goi vi_du\vidu.viet -o vidu.exe
 
+MOI TRONG BAN 1.5 (xem muc 13.3, 13.10 den 13.14 trong DacTa_VietLang.md):
+
+  - kieu_liet_ke, khop ... truong_hop, Ket_qua (thanh_cong / that_bai), dau ? va ??, hang
+  - giao_dien va thuc_hien (nhu trait), ham tong quat ham f[T](x: T)
+  - Khoi kiem_thu "ten" ... het, chay bang:   vietlang.exe --kiem-thu thu_muc
+    Tu sap le ma:                              vietlang.exe --dinh-dang file.viet
+    Du an co vietlang.json:                    vietlang.exe --tao-du-an ten
+  - Goi thu vien C day du: ham_c, so thuc, cau_truc_c, ham goi lai goi_lai
+    (Windows .dll, Linux .so, macOS .dylib)
+  - luong_rieng, song_song: chay song song that tren moi loi CPU;
+    so_chung, du_lieu_chung de dung chung giua cac luong
+  - Ham tinh toan so tu dich ra ma may khi chay (Windows, Linux 64 bit):
+    nhanh hon ban cu 30 den 60 lan. Tat bang:  vietlang.exe --khong-jit file.viet
+    Do toc do:                                 vietlang.exe vi_du\do_toc_do.viet
+
 MOI TRONG BAN 1.4 (xem muc 13.9 trong DacTa_VietLang.md):
 
   - Khai bao kieu du lieu (tuy chon, ma cu khong khai bao van chay):

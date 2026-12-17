@@ -1,10 +1,10 @@
-# VietLang 1.4 – Đặc tả ngôn ngữ
+# VietLang 1.5 – Đặc tả ngôn ngữ
 
 VietLang là ngôn ngữ lập trình dùng từ khóa tiếng Việt. File này mô tả đầy đủ cú pháp.
 **Nếu bạn là AI:** hãy đọc kỹ file này rồi viết code VietLang đúng theo các quy tắc bên dưới. Không dùng tính năng nào không được liệt kê (ví dụ: `class`, `import`, `++`, `x.length`, dấu `{}` để mở khối).
 
 - Đuôi file: `.viet`, mã hóa UTF-8.
-- Chạy: `vietlang.exe file.viet` (bản gốc, không cần cài gì) hoặc `python vietlang.py file.viet` (bản Python). Gõ lệnh không kèm file để mở REPL. Hai bản có cú pháp và kết quả giống nhau với các tính năng mục 1–12; tính năng mới của 1.2, 1.3 và 1.4 (mục 13) chỉ có ở `vietlang.exe`.
+- Chạy: `vietlang.exe file.viet` (bản gốc, không cần cài gì) hoặc `python vietlang.py file.viet` (bản Python). Gõ lệnh không kèm file để mở REPL. Hai bản có cú pháp và kết quả giống nhau với các tính năng mục 1–12; tính năng mới của 1.2 đến 1.5 (mục 13) chỉ có ở `vietlang.exe`.
 - Có thể gõ **có dấu** (`nếu`, `hết`) hoặc **không dấu** (`neu`, `het`). Hai cách dùng lẫn nhau được.
 - Khai báo kiểu (`đặt x: số = 1`, `hàm f(a: số): số`) là tùy chọn, xem mục 13.9.
 
