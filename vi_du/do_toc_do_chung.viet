@@ -1,0 +1,73 @@
+# Đo tốc độ mã thường: danh sách, từ điển, chuỗi, đối tượng, cây (đệ quy tạo danh sách).
+# Bản Rust tương ứng: cong_cu/do_toc_do/do_toc_do_chung.rs
+# Chạy: vietlang vi_du/do_toc_do_chung.viet
+lớp Diem
+    hàm khởi_tạo(x, y)
+        này.x = x
+        này.y = y
+    hết
+    hàm cong(d)
+        trả về Diem(này.x + d.x, này.y + d.y)
+    hết
+hết
+hàm ds_so(n)
+    đặt ds = []
+    lặp i từ 0 đến n - 1 làm
+        thêm(ds, (i * 7919) % 10007)
+    hết
+    đặt t = 0
+    lặp i từ 0 đến n - 1 làm
+        t = t + ds[i]
+    hết
+    đặt s = sắp_xếp(ds)
+    trả về t + s[n // 2]
+hết
+hàm tu_dien(n)
+    đặt d = {}
+    lặp i từ 0 đến n - 1 làm
+        đặt k = "k" + chuỗi(i % 1000)
+        d[k] = (d[k] nếu chứa(d, k) khác 0) + 1
+    hết
+    trả về độ_dài(d) + d["k7"]
+hết
+hàm chuoi_noi(n)
+    đặt phan = []
+    lặp i từ 0 đến n - 1 làm
+        thêm(phan, chuỗi(i))
+    hết
+    đặt s = nối(phan, ",")
+    trả về độ_dài(s)
+hết
+hàm doi_tuong(n)
+    đặt p = Diem(0, 0)
+    đặt b = Diem(1, 2)
+    lặp i từ 1 đến n làm
+        p = p.cong(b)
+    hết
+    trả về p.x + p.y
+hết
+hàm cay(d)
+    nếu d == 0 thì
+        trả về [rỗng, rỗng]
+    hết
+    trả về [cay(d - 1), cay(d - 1)]
+hết
+hàm dem(t)
+    nếu t[0] == rỗng thì
+        trả về 1
+    hết
+    trả về 1 + dem(t[0]) + dem(t[1])
+hết
+hàm cay_nhi_phan(d)
+    trả về dem(cay(d))
+hết
+hàm đo(ten, f, n)
+    đặt t = thời_gian()
+    đặt kq = f(n)
+    in(ten, kq, "ms:", làm_tròn((thời_gian() - t) * 1000))
+hết
+đo("danh_sach(1e6)", ds_so, 1000000)
+đo("tu_dien(1e6)", tu_dien, 1000000)
+đo("chuoi(1e6)", chuoi_noi, 1000000)
+đo("doi_tuong(1e6)", doi_tuong, 1000000)
+đo("cay(18)", cay_nhi_phan, 18)

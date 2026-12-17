@@ -268,7 +268,15 @@ func (it *Interp) assign(s *Assign, env *Env) {
 		}
 		owner.setLocal(t.sym, val)
 	case *Dot:
-		it.setAttr(it.eval(t.obj, env), t.name, val, s.line)
+		obj := it.eval(t.obj, env)
+		if o, ok := obj.(*Object); ok {
+			if o.cls.ftypes != nil {
+				it.kiemThuocTinh(o, t.name, val, s.line)
+			}
+			it.ganDot(o, t, val)
+			return
+		}
+		it.setAttr(obj, t.name, val, s.line)
 	case *Index:
 		obj := it.eval(t.obj, env)
 		idx := it.eval(t.idx, env)
@@ -417,6 +425,7 @@ func (it *Interp) execClass(s *ClassDef, env *Env) {
 			func(n string) *Func { f, _ := cls.find(n); return f },
 			func(n string, f *Func) { ms[n] = f })
 	}
+	cls.ktFn, cls.ktOwner = cls.find("khởi_tạo")
 	env.setLocal(s.sym, cls)
 }
 
@@ -568,7 +577,23 @@ func (it *Interp) eval(e Expr, env *Env) Value {
 		r := it.eval(n.r, env)
 		return it.binop(n.op, l, r, n.line)
 	case *Call:
-		f := it.eval(n.f, env)
+		var f Value
+		if d, ok := n.f.(*Dot); ok {
+			obj := it.eval(d.obj, env)
+			o, ok := obj.(*Object)
+			if !ok {
+				f = it.giaTriDot(obj, d)
+			} else if m, owner, v := it.timPhuongThuc(o, d); m != nil {
+				if len(n.args) == len(m.params) {
+					return it.goiPhuongThuc(m, owner, o, n, env)
+				}
+				f = &Bound{m, o, owner}
+			} else {
+				f = v
+			}
+		} else {
+			f = it.eval(n.f, env)
+		}
 		switch fn := f.(type) {
 		case *Func:
 			if len(n.args) == len(fn.params) {
@@ -576,6 +601,8 @@ func (it *Interp) eval(e Expr, env *Env) Value {
 			}
 		case *Builtin:
 			return it.callBuiltin(fn, n, env)
+		case *Class:
+			return it.taoDoiTuong(fn, n, env)
 		}
 		args := make([]Value, len(n.args))
 		for i, a := range n.args {
@@ -586,12 +613,10 @@ func (it *Interp) eval(e Expr, env *Env) Value {
 		return it.getIndex(it.eval(n.obj, env), it.eval(n.idx, env), n.line)
 	case *Dot:
 		obj := it.eval(n.obj, env)
-		if m, ok := obj.(*Module); ok {
-			if v, ok := m.env.getLocal(n.sym); ok {
-				return v
-			}
+		if o, ok := obj.(*Object); ok {
+			return it.docDot(o, n)
 		}
-		return it.getAttr(obj, n.name, n.line)
+		return it.giaTriDot(obj, n)
 	case *And:
 		a := it.eval(n.l, env)
 		if !truthy(a) {
@@ -1194,7 +1219,7 @@ func (it *Interp) setIndex(obj, idx, val Value, line int) {
 func (it *Interp) getAttr(obj Value, name string, line int) Value {
 	switch o := obj.(type) {
 	case *Object:
-		if v, ok := o.attrs[name]; ok {
+		if v, ok := o.layThuocTinh(symOf(name)); ok {
 			return v
 		}
 		if m, owner := o.cls.find(name); m != nil {
@@ -1288,10 +1313,12 @@ func (it *Interp) callFunc(f *Func, args []Value, line int, bm *Bound) Value {
 	if bm != nil {
 		env.setLocal(symThis, bm.obj)
 		env.setLocal(symThis2, bm.obj)
-		if sup := bm.owner.parent; sup != nil {
-			env.setLocal(symSuper, &Super{bm.obj, sup})
-		} else {
-			env.setLocal(symSuper, nil)
+		if f.info.dungCha {
+			if sup := bm.owner.parent; sup != nil {
+				env.setLocal(symSuper, &Super{bm.obj, sup})
+			} else {
+				env.setLocal(symSuper, nil)
+			}
 		}
 	}
 	if f.info.typed {
@@ -1474,10 +1501,10 @@ func (it *Interp) initFields(cls *Class, obj *Object) {
 }
 
 func (it *Interp) instantiate(cls *Class, args []Value, line int) Value {
-	obj := &Object{cls: cls, attrs: map[string]Value{}}
+	obj := newObject(cls)
 	it.initFields(cls, obj)
-	if m, owner := cls.find("khởi_tạo"); m != nil {
-		it.callFunc(m, args, line, &Bound{m, obj, owner})
+	if m := cls.ktFn; m != nil {
+		it.callFunc(m, args, line, &Bound{m, obj, cls.ktOwner})
 	} else if len(args) > 0 {
 		it.fail(line, "Lớp '%s' không có 'khởi_tạo' nên không nhận tham số", cls.name)
 	}

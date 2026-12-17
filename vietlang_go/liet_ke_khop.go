@@ -328,7 +328,7 @@ func (ps *Parser) pattern() Pat {
 		if prefix == nil {
 			prefix = &Var{line, name, symOf(name)}
 		} else {
-			prefix = &Dot{line, prefix, name, symOf(name)}
+			prefix = &Dot{line: line, obj: prefix, name: name, sym: symOf(name)}
 		}
 		name = ps.next().s
 	}
