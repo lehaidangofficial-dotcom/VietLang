@@ -101,6 +101,8 @@ func TestGiaiDoan5BaoLoi(t *testing.T) {
 		{`gọi_dll(nạp_thư_viện("c"), "abs", 1.5)`, "chưa hỗ trợ tham số số thực"},
 		{`hàm_c(nạp_thư_viện("c"), "abs", ["nguyên32"], "nguyên32")(1, 2)`, "cần 1 tham số"},
 		{`đặt S = cấu_trúc_c("S", ["a: nguyên32"])` + "\nđặt T = cấu_trúc_c(\"T\", [\"a: nguyên32\"])\nđặt f = hàm_c(nạp_thư_viện(\"c\"), \"abs\", [S], \"nguyên32\")\nf(T(1))", "cần cấu trúc 'S'"},
+		{`đặt S = cấu_trúc_c("S", ["a: byte"])` + "\nđặt s = S()\ns.a = 300", "không vừa kiểu C"},
+		{`đặt S = cấu_trúc_c("S", ["a: nguyên16"])` + "\nđặt s = S()\ns.a = -40000", "không vừa kiểu C"},
 	}
 	for _, c := range cases {
 		_, err := chayRa(t, c.src)

@@ -574,17 +574,52 @@ func (it *Interp) conTroC(v Value, wide bool, keep *[]interface{}, ten string) u
 	case *Func, *Bound:
 		it.bfail("%s: muốn truyền hàm VietLang cho C, hãy bọc bằng gọi_lại(hàm, [kiểu tham số], kiểu trả về)", ten)
 	}
-	return uintptr(it.soNguyenC(v, ten))
+	n := it.soNguyenC(v, ten)
+	if n > math.MaxUint {
+		it.bfail("%s: số %d quá lớn cho con trỏ", ten, n)
+	}
+	return uintptr(uint(n))
+}
+
+// soNguyenCVua: số nguyên vừa với kiểu C rộng 'bit' bit (nhận cả dạng có dấu lẫn không dấu),
+// báo lỗi thay vì cắt bớt lặng lẽ.
+func (it *Interp) soNguyenCVua(v Value, ten string, bit int, ct *ctype) int64 {
+	s := int64(it.soNguyenC(v, ten))
+	var nho, lon int64
+	switch bit {
+	case 8:
+		nho, lon = math.MinInt8, math.MaxUint8
+	case 16:
+		nho, lon = math.MinInt16, math.MaxUint16
+	default:
+		nho, lon = math.MinInt32, math.MaxUint32
+	}
+	if s < nho || s > lon {
+		it.bfail("%s: số %s không vừa kiểu C '%s'", ten, it.toStr(v), ct.ten)
+	}
+	return s
 }
 
 func (it *Interp) ghiGiaTri(p unsafe.Pointer, ct *ctype, v Value, keep *[]interface{}, ten string) {
 	switch ct.kind {
 	case ckI8, ckU8:
-		*(*uint8)(p) = uint8(it.soNguyenC(v, ten))
+		s := it.soNguyenCVua(v, ten, 8, ct)
+		if s > math.MaxUint8 || s < math.MinInt8 {
+			return
+		}
+		*(*uint8)(p) = uint8(s)
 	case ckI16, ckU16:
-		*(*uint16)(p) = uint16(it.soNguyenC(v, ten))
+		s := it.soNguyenCVua(v, ten, 16, ct)
+		if s > math.MaxUint16 || s < math.MinInt16 {
+			return
+		}
+		*(*uint16)(p) = uint16(s)
 	case ckI32, ckU32:
-		*(*uint32)(p) = uint32(it.soNguyenC(v, ten))
+		s := it.soNguyenCVua(v, ten, 32, ct)
+		if s > math.MaxUint32 || s < math.MinInt32 {
+			return
+		}
+		*(*uint32)(p) = uint32(s)
 	case ckI64, ckU64:
 		*(*uint64)(p) = it.soNguyenC(v, ten)
 	case ckF32:

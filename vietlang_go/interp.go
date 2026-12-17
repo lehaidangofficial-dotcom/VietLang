@@ -1240,6 +1240,7 @@ func (it *Interp) setAttr(obj Value, name string, val Value, line int) {
 		}
 		o.env.setLocalName(name, val)
 	default:
+		it.callLine = line
 		if es, ok := obj.(extSetAttr); ok && es.extSetAttr(it, name, val, line) {
 			return
 		}
