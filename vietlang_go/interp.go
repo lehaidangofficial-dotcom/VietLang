@@ -1352,6 +1352,14 @@ func (it *Interp) runFunc(f *Func, env *Env, line int) Value {
 	if f.info.hasProp {
 		return it.runFuncProp(f, env, line)
 	}
+	if jitBat {
+		if v, ok := it.thuJit(f, env); ok {
+			if f.info.recycle {
+				it.releaseEnv(env)
+			}
+			return v
+		}
+	}
 	return it.runFuncBody(f, env, line)
 }
 

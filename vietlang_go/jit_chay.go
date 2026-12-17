@@ -1,0 +1,234 @@
+package main
+
+// Giai đoạn 7: chạy mã máy đã dịch (dùng chung cho mọi máy; trên máy chưa có bộ sinh
+// mã thì jitCoMay = false và mọi hàm chạy bằng bộ thông dịch như cũ).
+
+import (
+	"encoding/binary"
+	"math"
+	"os"
+	"sync"
+	"sync/atomic"
+	"unsafe"
+)
+
+// Bố cục vùng ctx mà mã máy đọc / ghi (byte).
+const (
+	ctxRsp      = 0
+	ctxDung     = 8
+	ctxTang     = 16
+	ctxDinh     = 24
+	ctxKQ       = 32
+	ctxTT       = 40
+	ctxDay      = 48
+	ctxDongDung = 56 // bị dừng (Ctrl+C) trong vòng lặp: hàm thứ mấy << 32 | số dòng
+	ctxThamSo   = 64
+	ctxVao      = 320
+)
+
+// jitMa: mã máy của một đơn vị.
+type jitMa struct {
+	b   []byte
+	dau uintptr
+}
+
+// jitTrang: trạng thái dịch của một hàm (gắn vào FnInfo).
+type jitTrang struct {
+	khong atomic.Bool // không bao giờ dịch hàm này
+	mu    sync.Mutex
+	ban   map[string]*jitDonVi // theo kiểu các đối số
+	hong  int
+}
+
+// jitDem: số lần chạy xong bằng mã máy (cho kiểm thử).
+var jitDem int64
+
+// jitBat: có dùng mã máy không. Tắt bằng biến môi trường VIETLANG_JIT=0 hoặc --khong-jit.
+var jitBat = jitCoMay && os.Getenv("VIETLANG_JIT") != "0"
+
+// Vùng ctx + ngăn xếp riêng cho mỗi lần chạy (dùng lại, mỗi luồng một vùng).
+const (
+	jitCtxCo  = 4096
+	jitNganCo = 8 << 20
+)
+
+var jitKho struct {
+	mu   sync.Mutex
+	ranh [][]byte
+}
+
+func jitLayVung() []byte {
+	jitKho.mu.Lock()
+	if n := len(jitKho.ranh); n > 0 {
+		v := jitKho.ranh[n-1]
+		jitKho.ranh = jitKho.ranh[:n-1]
+		jitKho.mu.Unlock()
+		return v
+	}
+	jitKho.mu.Unlock()
+	return jitCapVung(jitCtxCo + jitNganCo)
+}
+
+func jitTraVung(v []byte) {
+	jitKho.mu.Lock()
+	if len(jitKho.ranh) < 16 {
+		jitKho.ranh = append(jitKho.ranh, v)
+	}
+	jitKho.mu.Unlock()
+}
+
+func (fi *FnInfo) jitCua() *jitTrang {
+	if t := fi.jit.Load(); t != nil {
+		return t
+	}
+	t := &jitTrang{ban: map[string]*jitDonVi{}}
+	if !fi.jit.CompareAndSwap(nil, t) {
+		return fi.jit.Load()
+	}
+	return t
+}
+
+func jitBits(v Value) uint64 {
+	switch x := v.(type) {
+	case int64:
+		return uint64(x)
+	case float64:
+		return math.Float64bits(x)
+	case bool:
+		if x {
+			return 1
+		}
+	}
+	return 0
+}
+
+// thuJit: chạy hàm f (Env đã có đối số) bằng mã máy nếu được. ok = false: hãy chạy bằng
+// bộ thông dịch (Env chưa bị đụng tới).
+func (it *Interp) thuJit(f *Func, env *Env) (Value, bool) {
+	if debugOn || len(f.params) > 30 {
+		return nil, false
+	}
+	tr := f.info.jitCua()
+	if tr.khong.Load() {
+		return nil, false
+	}
+	if _, ok := env.getLocal(symThis); ok {
+		return nil, false // phương thức: để bộ thông dịch lo
+	}
+	var sigB [30]byte
+	var args [30]Value
+	for i, ps := range f.info.psyms {
+		v, _ := env.getLocal(ps)
+		k := jkCua(v)
+		if k == jkChua {
+			return nil, false
+		}
+		sigB[i] = byte('0' + k)
+		args[i] = v
+	}
+	n := len(f.params)
+	tr.mu.Lock()
+	u, co := tr.ban[string(sigB[:n])]
+	tr.mu.Unlock()
+	if !co {
+		if !jitCauTruc(f.info, f.body) {
+			tr.khong.Store(true)
+			return nil, false
+		}
+		u = it.jitPhanTich(f, it.envHam(f), args[:n])
+		if u != nil {
+			u.ma = jitDich(u)
+		}
+		if u == nil || u.ma == nil {
+			u = &jitDonVi{}
+		}
+		tr.mu.Lock()
+		tr.ban[string(sigB[:n])] = u
+		if u.ma == nil {
+			if tr.hong++; tr.hong >= 4 {
+				tr.khong.Store(true)
+			}
+		}
+		tr.mu.Unlock()
+	}
+	if u.ma == nil || atomic.LoadInt32(&u.chet) != 0 {
+		return nil, false
+	}
+
+	// Lúc chạy: tìm lại các hàm được gọi và các giá trị đọc từ ngoài, kiểm tra vẫn như
+	// lúc dịch (tên có thể đã được gán lại).
+	var envsA [64]*Env
+	var fnsA [64]*Func
+	envs, fns := envsA[:len(u.hams)], fnsA[:len(u.hams)]
+	envs[0], fns[0] = it.envHam(f), f
+	for _, g := range u.goi {
+		fv, ok := envs[g.tu].lookup(g.sym)
+		if !ok {
+			return nil, false
+		}
+		fn, ok := fv.(*Func)
+		if !ok || fn.info != u.hams[g.k].fi {
+			return nil, false
+		}
+		e := it.envHam(fn)
+		if envs[g.k] == nil {
+			envs[g.k], fns[g.k] = e, fn
+		} else if envs[g.k] != e {
+			return nil, false
+		}
+	}
+	vung := jitLayVung()
+	if vung == nil {
+		return nil, false
+	}
+	ctx := vung[:jitCtxCo]
+	le := binary.LittleEndian
+	for i, vi := range u.vao {
+		v, ok := envs[vi.ham].lookup(vi.sym)
+		if !ok || jkCua(v) != vi.k {
+			jitTraVung(vung)
+			return nil, false
+		}
+		le.PutUint64(ctx[ctxVao+8*i:], jitBits(v))
+	}
+	for i := 0; i < n; i++ {
+		le.PutUint64(ctx[ctxThamSo+8*i:], jitBits(args[i]))
+	}
+	goc := uintptr(unsafe.Pointer(&vung[0]))
+	le.PutUint64(ctx[ctxDung:], uint64(uintptr(unsafe.Pointer(&it.stop))))
+	le.PutUint64(ctx[ctxTang:], uint64(maxCallDepth-it.depth))
+	le.PutUint64(ctx[ctxDinh:], uint64((goc+uintptr(len(vung)))&^15))
+	le.PutUint64(ctx[ctxDay:], uint64(goc+jitCtxCo+64*1024))
+	le.PutUint64(ctx[ctxTT:], 1)
+	le.PutUint64(ctx[ctxDongDung:], 0)
+	chay := func() { ffiGoiThuong(u.ma.dau, []uintptr{goc}) }
+	if it.nhieuLuong() {
+		it.unblocked(chay)
+	} else {
+		chay()
+	}
+	tt, kq, dd := le.Uint64(ctx[ctxTT:]), le.Uint64(ctx[ctxKQ:]), le.Uint64(ctx[ctxDongDung:])
+	jitTraVung(vung)
+	if tt != 0 && dd != 0 && atomic.LoadInt32(&it.stop) != 0 {
+		// bị dừng giữa vòng lặp: báo lỗi ở đúng dòng như bộ thông dịch
+		it.curMod = fns[dd>>32].mod
+		it.fail(int(uint32(dd)), "Chương trình bị dừng bởi người dùng")
+	}
+	lan := atomic.AddInt32(&u.soLan, 1)
+	if tt != 0 {
+		if bo := atomic.AddInt32(&u.soBo, 1); bo >= 4 && bo*4 > lan {
+			atomic.StoreInt32(&u.chet, 1) // hay phải chạy lại: thôi dùng mã máy cho bộ kiểu này
+		}
+		return nil, false
+	}
+	atomic.AddInt64(&jitDem, 1)
+	switch u.ketQua {
+	case jkNguyen:
+		return it.boxInt(int64(kq)), true
+	case jkThuc:
+		return it.boxFloat(math.Float64frombits(kq)), true
+	case jkLogic:
+		return kq != 0, true
+	}
+	return nil, true
+}

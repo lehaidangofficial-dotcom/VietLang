@@ -115,7 +115,7 @@ go build -trimpath -ldflags="-s -w" -o vietlang.exe .
 | Trình gỡ lỗi từng bước | Có |
 | Quản lý gói (`--goi cai/ds/go`) | Có, chỉ qua https, kiểm mã băm khi nạp (chưa có kho gói chung) |
 | Tô màu cú pháp cho VS Code | Có (`cong_cu/vscode-vietlang`) |
-| Dịch ra mã máy (biên dịch thật) | **Chưa có.** Hiện là bộ thông dịch, tốc độ cỡ Python |
+| Dịch ra mã máy | **Một phần** (giai đoạn 7): hàm tính toán số được dịch ra mã máy lúc chạy trên Windows / Linux 64 bit, nhanh hơn trước 30 đến 60 lần, chậm hơn Rust 1,6 đến 3 lần; phần còn lại vẫn thông dịch |
 
 Các bước tiếp theo để VietLang có những gì Rust có: xem [`LO_TRINH_RUST.md`](LO_TRINH_RUST.md).
 

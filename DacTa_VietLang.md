@@ -805,10 +805,26 @@ in(chờ(t))
 
 Đo trên máy 4 lõi: `song_song` 8 phần việc nặng nhanh hơn chạy lần lượt khoảng 3 đến 4 lần; `luồng(...)` cũ không nhanh hơn vì có khóa toàn cục. `luồng(...)` vẫn giữ nguyên như trước để mã cũ chạy.
 
+### 13.14 Dịch ra mã máy khi chạy (mới, giai đoạn 7)
+
+`vietlang.exe` tự dịch hàm ra mã máy x86-64 ngay lần gọi đầu tiên, không cần viết gì thêm, không cần trình biên dịch C. Hàm được dịch khi:
+
+- chỉ dùng số nguyên, số thực, `đúng` / `sai` và biến cục bộ, tham số (có thể khai báo kiểu `số`, `nguyên`, `thực`, `logic` hoặc không);
+- câu lệnh là `đặt`, gán, `nếu`, `khi`, `lặp … từ … đến … [bước …]`, `thoát`, `tiếp`, `trả về`, gọi hàm khác cũng dịch được (kể cả đệ quy, gọi qua lại);
+- có ít nhất một vòng lặp hoặc lời gọi hàm (hàm quá ngắn thì không đáng dịch).
+
+Hàm dùng chuỗi, danh sách, từ điển, lớp, `thử … bắt`, hàm vô danh, `in(...)` hay hàm có sẵn thì vẫn chạy bằng bộ thông dịch như trước. Chương trình không phải sửa gì.
+
+Kết quả luôn giống bộ thông dịch: số nguyên tràn 64 bit tự chuyển sang số nguyên lớn, `/` giữa hai số nguyên chia hết cho ra số nguyên, `//` và `%` làm tròn xuống, chia cho 0 báo lỗi đúng dòng, Ctrl+C dừng được cả vòng lặp vô hạn. Gặp trường hợp mã máy không xử lý, hàm tự quay về bộ thông dịch.
+
+- Tắt: `vietlang --khong-jit chương_trình.viet` hoặc đặt biến môi trường `VIETLANG_JIT=0`.
+- Có trên Windows và Linux 64 bit (Intel/AMD). macOS và máy ARM vẫn chạy bằng bộ thông dịch.
+- Đo tốc độ: `vi_du/do_toc_do.viet` (bản Rust tương ứng: `cong_cu/do_toc_do/do_toc_do.rs`). Hàm tính toán số nhanh hơn chỉ thông dịch 30 đến 60 lần, chậm hơn Rust khoảng 1,6 đến 3 lần.
+
 ## 14. Những thứ VietLang **chưa** có
 
 Khối lệnh không dùng `{}`. `++` / `--` chỉ dùng làm câu lệnh riêng, không dùng bên trong biểu thức (`a = b++` là lỗi).
-`vietlang.exe` vẫn là bộ thông dịch (đã tối ưu, tốc độ cỡ Python); `--dong-goi` gói bộ thông dịch + mã vào một .exe chứ không dịch ra mã máy.
+Chỉ hàm tính toán số mới được dịch ra mã máy (mục 13.14); phần còn lại vẫn là bộ thông dịch (tốc độ cỡ Python). `--dong-goi` gói bộ thông dịch + mã vào một .exe chứ chưa tạo .exe toàn mã máy.
 
 Hàm có sẵn dùng sai số lượng tham số hoặc sai kiểu sẽ báo lỗi tiếng Việt kèm số dòng.
 
