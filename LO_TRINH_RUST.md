@@ -16,7 +16,7 @@ Mục tiêu: VietLang có dần các điểm mạnh của Rust (bắt lỗi trư
 | Cargo: kiểm thử tích hợp, định dạng mã, quản lý thư viện | Có | `kiểm_thử`, `--kiem-thu`, `--dinh-dang`, `vietlang.json` (giai đoạn 4) |
 | FFI gọi thư viện C | **Có** | `hàm_c` có kiểu (số thực, chuỗi, struct theo giá trị và con trỏ), hàm gọi lại, Windows / Linux / macOS (giai đoạn 5) |
 | Đa luồng thật, an toàn dữ liệu | **Có** | `luồng_riêng`, `song_song` chạy trên mọi lõi CPU; mỗi luồng giữ bản sao dữ liệu, dùng chung qua `kênh`, `số_chung`, `dữ_liệu_chung`; báo lỗi trước khi chạy khi luồng gán biến ngoài (giai đoạn 6) |
-| Dịch ra mã máy, chạy nhanh như C | Chưa | Hiện là bộ thông dịch, tốc độ cỡ Python. Giai đoạn 7 |
+| Dịch ra mã máy, chạy nhanh như C | **Một phần** | Hàm tính toán số được dịch ra mã máy x86-64 lúc chạy: nhanh hơn trước 30 đến 60 lần, chậm hơn Rust 1,6 đến 3 lần (giai đoạn 7). Chỉ trên Windows và Linux 64 bit (Intel/AMD); hàm dùng chuỗi, danh sách, lớp vẫn thông dịch |
 | An toàn bộ nhớ | **Có** | VietLang dùng bộ dọn rác và kiểm tra chỉ số, nên không có lỗi tràn bộ nhớ, con trỏ treo (trừ khi gọi DLL) |
 | Quyền sở hữu và mượn (borrow checker) | Không làm | Lý do bên dưới |
 
@@ -38,7 +38,21 @@ Chi tiết: mục 13.10 trong `DacTa_VietLang.md`.
 
 **6. Đa luồng thật (đã làm).** `luồng_riêng` và `song_song` chạy song song thật trên mọi lõi CPU, không có khóa toàn cục (máy 4 lõi: nhanh hơn chạy lần lượt 3 đến 4 lần). An toàn theo cách của Rust: mỗi luồng làm việc trên bản sao dữ liệu của mình (như quy tắc `Send`), dùng chung qua `kênh`, `khóa_luồng`, `số_chung` (như `AtomicI64`), `dữ_liệu_chung` (như `Mutex<T>`). Bộ kiểm tra báo lỗi trước khi chạy khi hàm chạy trong luồng riêng gán biến ở ngoài. `luồng(...)` cũ vẫn giữ nguyên. Chi tiết: mục 13.13 trong `DacTa_VietLang.md`.
 
-**7. Dịch ra mã máy (khó nhất, lớn nhất).** Bước 1: chuyển sang máy ảo bytecode (nhanh hơn vài lần). Bước 2: mã có khai báo kiểu đầy đủ được dịch ra mã máy, tạo `.exe` chạy nhanh gần Rust/Go. Giai đoạn 1 là nền móng cho bước này: có kiểu thì mới dịch ra mã máy nhanh được.
+**7. Dịch ra mã máy (đã làm phần lõi).** Hàm chỉ tính toán trên số nguyên, số thực, đúng/sai (biến cục bộ, `nếu`, `khi`, `lặp`, gọi hàm, đệ quy) được dịch thẳng ra mã máy x86-64 ngay lúc chạy, lần gọi đầu tiên, không cần trình biên dịch C. Biến hay dùng trong vòng lặp được đặt vào thanh ghi CPU. Kết quả giống hệt bộ thông dịch: tràn số vẫn tự chuyển sang số nguyên lớn, chia cho 0 vẫn báo lỗi đúng dòng, Ctrl+C vẫn dừng được, vòng lặp vô hạn trong luồng riêng vẫn dừng được. Khi gặp trường hợp mã máy không xử lý (ví dụ số vượt 64 bit), hàm tự quay lại chạy bằng bộ thông dịch. Tắt bằng `--khong-jit` hoặc biến môi trường `VIETLANG_JIT=0`.
+
+Đo trên máy chủ 4 lõi Xeon 2,3 GHz, file `vi_du/do_toc_do.viet` so với bản Rust `cong_cu/do_toc_do/do_toc_do.rs` dịch bằng `rustc -O`:
+
+| Bài | VietLang mới | Rust | VietLang cũ (`--khong-jit`) |
+|---|---|---|---|
+| fib(32), đệ quy | 16 ms | 5 ms | 465 ms |
+| tổng 100 triệu số | 265 ms | 170 ms | 5419 ms |
+| tính số pi, 100 triệu bước | 186 ms | 105 ms | 11049 ms |
+| đếm số nguyên tố đến 2 triệu | 475 ms | 290 ms | 14330 ms |
+| tập Mandelbrot 600×600 | 60 ms | 24 ms | 2847 ms |
+
+Vậy hàm tính toán số giờ nhanh hơn trước 30 đến 60 lần, chậm hơn Rust khoảng 1,6 đến 3 lần.
+
+Chưa làm (bước sau): hàm có chuỗi, danh sách, từ điển, lớp, `thử … bắt` vẫn chạy bằng bộ thông dịch; mã máy chỉ có trên Windows và Linux 64 bit (Intel/AMD), macOS và máy ARM vẫn thông dịch; `--dong-goi` vẫn gói bộ thông dịch chứ chưa tạo `.exe` toàn mã máy như Rust.
 
 ## Vì sao không làm "quyền sở hữu và mượn" giống hệt Rust
 

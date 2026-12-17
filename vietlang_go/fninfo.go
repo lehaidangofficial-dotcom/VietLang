@@ -1,5 +1,7 @@
 package main
 
+import "sync/atomic"
+
 // FnInfo: thông tin tính sẵn cho mỗi hàm/phương thức/lambda.
 type FnInfo struct {
 	psyms   []Sym // số hiệu của các tham số
@@ -13,6 +15,8 @@ type FnInfo struct {
 	// giai đoạn 3: hàm tổng quát hàm f[T, U: G](...): tên các biến kiểu và ràng buộc (nil nếu không có)
 	tparams []string
 	tbounds []*Kieu
+	// giai đoạn 7: trạng thái dịch ra mã máy (jit_chay.go)
+	jit atomic.Pointer[jitTrang]
 }
 
 func newFnInfo(params []string, body []Stmt) *FnInfo {

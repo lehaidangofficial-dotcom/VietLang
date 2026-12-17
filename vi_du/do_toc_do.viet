@@ -1,0 +1,75 @@
+# Đo tốc độ: 5 bài toán tính nặng. Bản Rust tương ứng: cong_cu/do_toc_do/do_toc_do.rs
+# Chạy: vietlang vi_du/do_toc_do.viet        (có dịch ra mã máy)
+#       vietlang --khong-jit vi_du/do_toc_do.viet   (chỉ thông dịch, để so sánh)
+hàm fib(n)
+    nếu n < 2 thì
+        trả về n
+    hết
+    trả về fib(n - 1) + fib(n - 2)
+hết
+hàm tong(n)
+    đặt s = 0
+    lặp i từ 1 đến n làm
+        s = s + i * i % 7
+    hết
+    trả về s
+hết
+hàm pi(n)
+    đặt s = 0.0
+    đặt dau = 1.0
+    lặp k từ 0 đến n - 1 làm
+        s = s + dau / (2 * k + 1)
+        dau = -dau
+    hết
+    trả về 4 * s
+hết
+hàm so_nguyen_to(n)
+    đặt dem = 0
+    lặp x từ 2 đến n làm
+        đặt d = 2
+        đặt ok_nt = đúng
+        khi d * d <= x làm
+            nếu x % d == 0 thì
+                ok_nt = sai
+                thoát
+            hết
+            d = d + 1
+        hết
+        nếu ok_nt thì
+            dem = dem + 1
+        hết
+    hết
+    trả về dem
+hết
+hàm mandel(n)
+    đặt dem = 0
+    lặp py từ 0 đến n - 1 làm
+        lặp px từ 0 đến n - 1 làm
+            đặt cx = px * 3.0 / n - 2.0
+            đặt cy = py * 2.0 / n - 1.0
+            đặt x = 0.0
+            đặt y = 0.0
+            đặt k = 0
+            khi k < 100 và x * x + y * y <= 4.0 làm
+                đặt t = x * x - y * y + cx
+                y = 2.0 * x * y + cy
+                x = t
+                k = k + 1
+            hết
+            nếu k == 100 thì
+                dem = dem + 1
+            hết
+        hết
+    hết
+    trả về dem
+hết
+hàm đo(ten, f, n)
+    đặt t = thời_gian()
+    đặt kq = f(n)
+    in(ten, kq, "ms:", làm_tròn((thời_gian() - t) * 1000))
+hết
+đo("fib(32)", fib, 32)
+đo("tong(1e8)", tong, 100000000)
+đo("pi(1e8)", pi, 100000000)
+đo("nguyen_to(2e6)", so_nguyen_to, 2000000)
+đo("mandel(600)", mandel, 600)

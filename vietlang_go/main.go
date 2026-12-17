@@ -711,6 +711,7 @@ Cách dùng:
   vietlang --kiem-tra file.viet         chỉ kiểm tra cú pháp và kiểu dữ liệu, báo mọi lỗi, không chạy
   vietlang --an-toan file.viet          chạy mã chưa tin cậy ở chế độ an toàn: cấm ghi/xóa file,
                                         chạy lệnh, mạng, DLL; chỉ đọc file trong thư mục chương trình
+  vietlang --khong-jit file.viet        chạy không dịch hàm ra mã máy (chỉ thông dịch, chậm hơn)
   vietlang --kiem-thu [file|thư_mục] [--loc chữ]
                                         chạy các khối  kiểm_thử "tên" ... hết
   vietlang --dinh-dang [file|thư_mục] [--kiem]
@@ -751,11 +752,19 @@ func run() (code int) {
 		return code
 	}
 	args := os.Args[1:]
+	for len(args) > 0 && (args[0] == "--khong-jit" || args[0] == "--không-jit") {
+		jitBat = false // chạy mọi hàm bằng bộ thông dịch (để so sánh, tìm lỗi)
+		args = args[1:]
+	}
 	if len(args) > 0 && (args[0] == "--an-toan" || args[0] == "--an-toàn") {
 		safeMode = true
 		args = args[1:]
 		wd, _ := os.Getwd()
 		setSafeRoot(wd)
+	}
+	for len(args) > 0 && (args[0] == "--khong-jit" || args[0] == "--không-jit") {
+		jitBat = false
+		args = args[1:]
 	}
 	if len(args) > 0 {
 		switch args[0] {
