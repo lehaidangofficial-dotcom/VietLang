@@ -7,10 +7,14 @@ package main
 //
 // Hàm dịch được khi nó chỉ làm việc với số nguyên, số thực, logic: biến cục bộ, phép
 // tính, so sánh, nếu / khi / lặp từ … đến, gọi hàm dịch được khác (kể cả đệ quy), đọc
-// biến số ở ngoài. Hàm như vậy không có tác dụng phụ, nên khi mã máy gặp trường hợp
-// hiếm (tràn số nguyên 64 bit, chia cho 0, chia không hết, đệ quy quá sâu, Ctrl+C...)
-// thì bỏ kết quả và chạy lại cả lần gọi bằng bộ thông dịch: kết quả, lỗi, thông báo
-// luôn giống hệt khi không dịch.
+// biến số ở ngoài. Từ giai đoạn 9, hàm còn được đọc / ghi phần tử mảng_số, đọc phần tử
+// danh sách số, gọi độ_dài, căn, tuyệt_đối.
+//
+// Ngoài việc ghi vào mảng_số, hàm như vậy không có tác dụng phụ, nên khi mã máy gặp
+// trường hợp hiếm (tràn số nguyên 64 bit, chia cho 0, chia không hết, chỉ số ngoài phạm
+// vi, đệ quy quá sâu...) thì bỏ kết quả, trả các phần tử mảng đã ghi về như cũ (xem
+// jit_chay.go) và chạy lại cả lần gọi bằng bộ thông dịch: kết quả, lỗi, thông báo luôn
+// giống hệt khi không dịch.
 
 type jk uint8 // kiểu của giá trị trong mã máy
 
@@ -20,31 +24,90 @@ const (
 	jkThuc             // float64
 	jkLogic            // bool (0 / 1)
 	jkRong             // hàm không trả về gì
+
+	// Giai đoạn 9: giá trị là con trỏ tới mảng_số (theo kiểu phần tử) hoặc danh sách.
+	jkMangByte // mảng_số byte
+	jkMang16   // mảng_số nguyên16
+	jkMang32   // mảng_số nguyên32
+	jkMang64   // mảng_số nguyên64
+	jkMangT32  // mảng_số thực32
+	jkMangT64  // mảng_số thực64
+	jkDSNguyen // danh sách mà phần tử đầu là số nguyên (đọc phần tử nào khác kiểu thì chạy lại)
+	jkDSThuc   // danh sách mà phần tử đầu là số thực
 )
 
 func jkCua(v Value) jk {
-	switch v.(type) {
+	switch x := v.(type) {
 	case int64:
 		return jkNguyen
 	case float64:
 		return jkThuc
 	case bool:
 		return jkLogic
+	case *NumArray:
+		return jkMangByte + jk(x.kind)
+	case *List:
+		if len(x.items) == 0 {
+			return jkDSNguyen
+		}
+		switch x.items[0].(type) {
+		case int64:
+			return jkDSNguyen
+		case float64:
+			return jkDSThuc
+		}
 	}
 	return jkChua
+}
+
+// laMang: mảng_số (đọc và ghi được). laDS: danh sách (chỉ đọc). laTho: giá trị đơn.
+func laMang(k jk) bool { return k >= jkMangByte && k <= jkMangT64 }
+func laDS(k jk) bool   { return k == jkDSNguyen || k == jkDSThuc }
+func laChua(k jk) bool { return laMang(k) || laDS(k) }
+func laTho(k jk) bool  { return k == jkNguyen || k == jkThuc || k == jkLogic }
+
+// kieuPhanTu: kiểu của một phần tử đọc ra từ mảng / danh sách kiểu k.
+func kieuPhanTu(k jk) jk {
+	switch k {
+	case jkMangT32, jkMangT64, jkDSThuc:
+		return jkThuc
+	}
+	return jkNguyen
 }
 
 // jitDonVi: một hàm gốc với một bộ kiểu tham số, cùng mọi hàm nó gọi.
 type jitDonVi struct {
 	hams   []*jitHam
-	vao    []jitVao // giá trị số đọc từ ngoài, nạp lúc bắt đầu chạy
-	goi    []jitGoi // cách tìm lại hàm thứ k (k >= 1) lúc bắt đầu chạy
-	ma     *jitMa   // mã máy (nil: không dịch được trên máy này)
-	soLan  int32    // số lần chạy
-	soBo   int32    // số lần phải chạy lại bằng bộ thông dịch
-	chet   int32    // 1: thôi dùng mã máy (phải chạy lại quá nhiều)
+	vao    []jitVao  // giá trị số đọc từ ngoài, nạp lúc bắt đầu chạy
+	goi    []jitGoi  // cách tìm lại hàm thứ k (k >= 1) lúc bắt đầu chạy
+	dung   []jitDung // hàm có sẵn được gọi (độ_dài, căn...), kiểm tra lại lúc chạy
+	ma     *jitMa    // mã máy (nil: không dịch được trên máy này)
+	soLan  int32     // số lần chạy
+	soBo   int32     // số lần phải chạy lại bằng bộ thông dịch
+	chet   int32     // 1: thôi dùng mã máy (phải chạy lại quá nhiều)
 	ketQua jk
+
+	coChua bool // có đụng tới mảng / danh sách: không nhả khóa cho luồng khác khi chạy
+	coGhi  bool // có ghi vào mảng_số: phải trả lại như cũ khi chạy lại bằng bộ thông dịch
+	ghi    jitCachGhi
 }
+
+// jitDung: lời gọi hàm có sẵn trong mã đã dịch. Lúc chạy, tên 'sym' tìm trong môi
+// trường của hàm thứ 'tu' phải ra đúng hàm có sẵn 'b' (tên có thể đã bị gán lại).
+type jitDung struct {
+	tu  int
+	sym Sym
+	b   *Builtin
+}
+
+// các hàm có sẵn mà mã máy làm thay được
+const (
+	jdDoDai = iota
+	jdCan
+	jdTuyetDoi
+)
+
+var jitHamCoSan = map[string]int{"độ_dài": jdDoDai, "căn": jdCan, "tuyệt_đối": jdTuyetDoi}
 
 type jitVao struct {
 	ham int
@@ -74,6 +137,7 @@ type jitHam struct {
 	o     map[string]int  // số thứ tự ô nhớ của biến cục bộ (tham số: 0..n-1)
 	vaoI  map[string]int  // tên ở ngoài -> chỉ số trong jitDonVi.vao
 	goiI  map[*Call]int   // lời gọi -> chỉ số hàm trong đơn vị
+	dungI map[*Call]int   // lời gọi hàm có sẵn -> loại (jdDoDai...)
 	exK   map[Expr]jk     // kiểu của từng biểu thức
 	lapO  map[*For][3]int // ô nhớ ẩn của vòng lặp từ...đến: đếm, cận, bước
 	soO   int
@@ -120,7 +184,7 @@ func jitCauTruc(fi *FnInfo, body []Stmt) bool {
 		case *Call:
 			dang = true
 		case *Lambda, *FuncDef, *ClassDef, *EnumDef, *IfaceDef, *Import, *Try, *ForEach,
-			*Switch, *Match, *Index, *Dot, *ListLit, *DictLit, *Slice, *Coalesce, *Propagate, *TestDef:
+			*Switch, *Match, *Dot, *ListLit, *DictLit, *Slice, *Coalesce, *Propagate, *TestDef:
 			ok = false
 		}
 	}) {
@@ -194,7 +258,7 @@ func (p *jitPT) themHam(fi *FnInfo, ten string, params []string, body []Stmt, si
 	}
 	h := &jitHam{fi: fi, ten: ten, params: params, body: body, sig: sig, env: env,
 		cucBo: map[string]bool{}, bienK: map[string]jk{}, vaoI: map[string]int{},
-		goiI: map[*Call]int{}, exK: map[Expr]jk{}, lapO: map[*For][3]int{}}
+		goiI: map[*Call]int{}, dungI: map[*Call]int{}, exK: map[Expr]jk{}, lapO: map[*For][3]int{}}
 	for i, pr := range params {
 		h.cucBo[pr] = true
 		h.bienK[pr] = sig[i]
@@ -229,7 +293,7 @@ func jitCauTrucCache(fi *FnInfo, body []Stmt) bool {
 				ok = false
 			}
 		case *Lambda, *FuncDef, *ClassDef, *EnumDef, *IfaceDef, *Import, *Try, *ForEach,
-			*Switch, *Match, *Index, *Dot, *ListLit, *DictLit, *Slice, *Coalesce, *Propagate, *TestDef:
+			*Switch, *Match, *Dot, *ListLit, *DictLit, *Slice, *Coalesce, *Propagate, *TestDef:
 			ok = false
 		}
 	}) {
@@ -255,6 +319,10 @@ func (p *jitPT) datBien(h *jitHam, ten string, k jk) {
 
 func (p *jitPT) datVe(h *jitHam, k jk) {
 	if k == jkChua || p.hong {
+		return
+	}
+	if laChua(k) {
+		p.hong = true // trả về mảng / danh sách: để bộ thông dịch lo
 		return
 	}
 	if h.ret == jkChua {
@@ -321,6 +389,10 @@ func (p *jitPT) cau(h *jitHam, s Stmt, lap int) {
 		}
 		p.datBien(h, x.name, k)
 	case *Assign:
+		if ix, ok := x.target.(*Index); ok {
+			p.ganPhanTu(h, x, ix)
+			return
+		}
 		v, ok := x.target.(*Var)
 		if !ok || !h.cucBo[v.name] {
 			p.hong = true // gán biến ở ngoài hàm: có tác dụng phụ
@@ -368,9 +440,32 @@ func (p *jitPT) cau(h *jitHam, s Stmt, lap int) {
 
 func (p *jitPT) dieuKien(h *jitHam, e Expr) {
 	k := p.bt(h, e)
-	if p.chat && k == jkChua {
+	if (p.chat && k == jkChua) || laChua(k) {
 		p.hong = true
 	}
+}
+
+// ganPhanTu: a[i] = x, với a là biến mảng_số (trong hàm hoặc ở ngoài).
+func (p *jitPT) ganPhanTu(h *jitHam, x *Assign, ix *Index) {
+	if _, ok := ix.obj.(*Var); !ok || x.kieu != nil || x.kieuKhoa != nil {
+		p.hong = true
+		return
+	}
+	ko := p.bt(h, ix.obj)
+	ki := p.bt(h, ix.idx)
+	kv := p.bt(h, x.val)
+	switch {
+	case ko != jkChua && !laMang(ko): // danh sách: ghi phải tạo giá trị mới, để bộ thông dịch lo
+		p.hong = true
+	case ki != jkChua && ki != jkNguyen:
+		p.hong = true
+	case kv != jkChua && !laTho(kv):
+		p.hong = true
+	case p.chat && (ko == jkChua || ki == jkChua || kv == jkChua):
+		p.hong = true
+	}
+	p.u.coGhi = true
+	p.u.coChua = true
 }
 
 // btHoacRong: biểu thức đứng riêng làm câu lệnh: cho phép gọi hàm không trả về gì.
@@ -415,12 +510,12 @@ func (p *jitPT) bt(h *jitHam, e Expr) jk {
 		return p.ghi(h, e, p.ngoai(h, x))
 	case *Neg:
 		k := p.bt(h, x.e)
-		if k == jkLogic || k == jkRong {
+		if k != jkChua && !laSo(k) {
 			p.hong = true
 		}
 		return p.ghi(h, e, k)
 	case *Not:
-		if k := p.bt(h, x.e); k == jkRong {
+		if k := p.bt(h, x.e); k != jkChua && !laTho(k) {
 			p.hong = true
 		}
 		return p.ghi(h, e, jkLogic)
@@ -439,12 +534,32 @@ func (p *jitPT) bt(h *jitHam, e Expr) jk {
 			p.hong = true // dùng kết quả của hàm không trả về gì
 		}
 		return p.ghi(h, e, k)
+	case *Index:
+		if _, ok := x.obj.(*Var); !ok {
+			p.hong = true
+			return jkChua
+		}
+		ko := p.bt(h, x.obj)
+		ki := p.bt(h, x.idx)
+		if (ko != jkChua && !laChua(ko)) || (ki != jkChua && ki != jkNguyen) {
+			p.hong = true // chuỗi, từ điển, chỉ số không phải số nguyên...
+			return jkChua
+		}
+		if ko == jkChua {
+			return p.ghi(h, e, jkChua)
+		}
+		p.u.coChua = true
+		return p.ghi(h, e, kieuPhanTu(ko))
 	}
 	p.hong = true
 	return jkChua
 }
 
 func (p *jitPT) cung(a, b jk) jk {
+	if laChua(a) || laChua(b) {
+		p.hong = true
+		return jkChua
+	}
 	if a == jkChua {
 		return b
 	}
@@ -459,7 +574,7 @@ func (p *jitPT) cung(a, b jk) jk {
 }
 
 func (p *jitPT) phepTinh(op int, a, b jk) jk {
-	if a == jkRong || b == jkRong {
+	if a == jkRong || b == jkRong || laChua(a) || laChua(b) {
 		p.hong = true
 		return jkChua
 	}
@@ -524,13 +639,7 @@ func (p *jitPT) ngoai(h *jitHam, x *Var) jk {
 		p.hong = true
 		return jkChua
 	}
-	hi := -1
-	for i, hh := range p.u.hams {
-		if hh == h {
-			hi = i
-		}
-	}
-	p.u.vao = append(p.u.vao, jitVao{ham: hi, sym: x.sym, k: k})
+	p.u.vao = append(p.u.vao, jitVao{ham: p.soHam(h), sym: x.sym, k: k})
 	h.vaoI[x.name] = len(p.u.vao) - 1
 	return k
 }
@@ -551,10 +660,24 @@ func (p *jitPT) goiHam(h *jitHam, c *Call) jk {
 		}
 		return g.ret
 	}
+	if loai, ok := h.dungI[c]; ok {
+		return p.goiCoSan(h, c, loai)
+	}
 	fv, ok := h.env.lookup(v.sym)
 	if !ok {
 		p.hong = true
 		return jkChua
+	}
+	if b, ok := fv.(*Builtin); ok {
+		loai, co := jitHamCoSan[b.name]
+		if !co || len(c.args) != 1 {
+			p.hong = true
+			return jkChua
+		}
+		p.u.dung = append(p.u.dung, jitDung{tu: p.soHam(h), sym: v.sym, b: b})
+		h.dungI[c] = loai
+		p.doi = true
+		return p.goiCoSan(h, c, loai)
 	}
 	g, ok := fv.(*Func)
 	if !ok || len(g.params) != len(c.args) {
@@ -576,12 +699,7 @@ func (p *jitPT) goiHam(h *jitHam, c *Call) jk {
 			}
 		}
 	}
-	tu := -1
-	for i, hh := range p.u.hams {
-		if hh == h {
-			tu = i
-		}
-	}
+	tu := p.soHam(h)
 	gi := p.themHam(g.info, g.name, g.params, g.body, sig, p.it.envHam(g))
 	if gi < 0 {
 		return jkChua
@@ -590,6 +708,47 @@ func (p *jitPT) goiHam(h *jitHam, c *Call) jk {
 	h.goiI[c] = gi
 	p.doi = true
 	return p.u.hams[gi].ret
+}
+
+// soHam: số thứ tự của hàm h trong đơn vị.
+func (p *jitPT) soHam(h *jitHam) int {
+	for i, hh := range p.u.hams {
+		if hh == h {
+			return i
+		}
+	}
+	return -1
+}
+
+// goiCoSan: kiểu kết quả của lời gọi hàm có sẵn (một đối số).
+func (p *jitPT) goiCoSan(h *jitHam, c *Call, loai int) jk {
+	k := p.bt(h, c.args[0])
+	if k == jkChua {
+		return jkChua
+	}
+	switch loai {
+	case jdDoDai:
+		if !laChua(k) {
+			p.hong = true // độ dài của chuỗi, từ điển: để bộ thông dịch lo
+			return jkChua
+		}
+		p.u.coChua = true
+		return jkNguyen
+	case jdCan:
+		if !laSo(k) {
+			p.hong = true
+			return jkChua
+		}
+		return jkThuc
+	case jdTuyetDoi:
+		if !laSo(k) {
+			p.hong = true
+			return jkChua
+		}
+		return k
+	}
+	p.hong = true
+	return jkChua
 }
 
 // ganChac: mọi biến cục bộ đều được gán trước khi đọc (theo mọi đường chạy).
@@ -619,7 +778,9 @@ func (p *jitPT) ganChac(h *jitHam) bool {
 				c[x.name] = true
 			case *Assign:
 				doc(x.val, c)
-				if !c[x.target.(*Var).name] {
+				if ix, la := x.target.(*Index); la {
+					doc(ix, c)
+				} else if !c[x.target.(*Var).name] {
 					ok = false // gán khi biến chưa có: bộ thông dịch sẽ gán biến ở ngoài
 				}
 			case *ExprStmt:

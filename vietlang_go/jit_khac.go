@@ -6,6 +6,6 @@ package main
 
 const jitCoMay = false
 
-func jitDich(u *jitDonVi) *jitMa { return nil }
+func jitDich(u *jitDonVi, nhatKy bool) *jitMa { return nil }
 
 func jitCapVung(n int) []byte { return nil }

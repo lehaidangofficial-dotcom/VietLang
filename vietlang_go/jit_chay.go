@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"math"
 	"os"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"unsafe"
@@ -23,8 +24,132 @@ const (
 	ctxDay      = 48
 	ctxDongDung = 56 // bị dừng (Ctrl+C) trong vòng lặp: hàm thứ mấy << 32 | số dòng
 	ctxThamSo   = 64
-	ctxVao      = 320
+	ctxVao      = 320  // tối đa 200 giá trị
+	ctxTuNguyen = 1920 // từ kiểu của số nguyên trong một Value (để đọc phần tử danh sách)
+	ctxTuThuc   = 1928 // từ kiểu của số thực trong một Value
+	ctxNK       = 1936 // nhật ký ghi mảng: chỗ ghi mục tiếp theo
+	ctxNKHet    = 1944 // nhật ký ghi mảng: hết chỗ
 )
+
+// Trạng thái kết thúc (ctxTT): 0 xong, 1 phải chạy lại bằng bộ thông dịch, 2 nhật ký ghi
+// mảng đầy (chạy lại bằng mã máy theo cách chụp cả mảng).
+const jitTTNhatKyDay = 2
+
+// jitCachGhi: cách giữ giá trị cũ của các phần tử mảng_số bị ghi, để chạy lại được.
+//
+// Mặc định mã máy ghi nhật ký: trước mỗi lần ghi a[i], lưu địa chỉ và giá trị cũ. Hàm ghi
+// quá nhiều phần tử trong một lần gọi (nhật ký đầy) thì chuyển hẳn sang cách chụp: chép
+// cả các mảng trước khi chạy, dùng bản mã máy không ghi nhật ký.
+type jitCachGhi struct {
+	chup   atomic.Bool
+	motLan sync.Once
+	maChup *jitMa
+}
+
+func (u *jitDonVi) layMaChup() *jitMa {
+	u.ghi.motLan.Do(func() { u.ghi.maChup = jitDich(u, false) })
+	return u.ghi.maChup
+}
+
+// Từ kiểu (nửa đầu của một Value chứa số nguyên / số thực): mã máy so với nó để biết
+// phần tử danh sách có đúng kiểu không.
+func tuKieu(v Value) uint64 { return uint64((*[2]uintptr)(unsafe.Pointer(&v))[0]) }
+
+var jitTuNguyen, jitTuThuc = tuKieu(int64(0)), tuKieu(float64(0))
+
+// Nhật ký ghi mảng: mỗi mục 16 byte (địa chỉ phần tử, giá trị cũ).
+const jitNKCo = 1 << 20
+
+var jitKhoNK struct {
+	mu   sync.Mutex
+	ranh [][]byte
+}
+
+func jitLayNK() []byte {
+	jitKhoNK.mu.Lock()
+	defer jitKhoNK.mu.Unlock()
+	if n := len(jitKhoNK.ranh); n > 0 {
+		v := jitKhoNK.ranh[n-1]
+		jitKhoNK.ranh = jitKhoNK.ranh[:n-1]
+		return v
+	}
+	return make([]byte, jitNKCo)
+}
+
+func jitTraNK(v []byte) {
+	jitKhoNK.mu.Lock()
+	if len(jitKhoNK.ranh) < 4 {
+		jitKhoNK.ranh = append(jitKhoNK.ranh, v)
+	}
+	jitKhoNK.mu.Unlock()
+}
+
+// vungDuLieu: địa chỉ đầu, cuối (byte) và cỡ phần tử của dữ liệu trong mảng.
+func (a *NumArray) vungDuLieu() (dau, cuoi uintptr, co int) {
+	n := a.extLen()
+	if n == 0 {
+		return 0, 0, 1
+	}
+	switch a.kind {
+	case kByte:
+		dau, co = uintptr(unsafe.Pointer(&a.b[0])), 1
+	case kInt16:
+		dau, co = uintptr(unsafe.Pointer(&a.i16[0])), 2
+	case kInt32:
+		dau, co = uintptr(unsafe.Pointer(&a.i32[0])), 4
+	case kInt64:
+		dau, co = uintptr(unsafe.Pointer(&a.i64[0])), 8
+	case kFloat32:
+		dau, co = uintptr(unsafe.Pointer(&a.f32[0])), 4
+	default:
+		dau, co = uintptr(unsafe.Pointer(&a.f64[0])), 8
+	}
+	return dau, dau + uintptr(n*co), co
+}
+
+// datBit: ghi lại phần tử i đúng như các bit cũ mà mã máy lưu trong nhật ký.
+func (a *NumArray) datBit(i int, v uint64) {
+	switch a.kind {
+	case kByte:
+		a.b[i] = byte(v)
+	case kInt16:
+		a.i16[i] = int16(v)
+	case kInt32:
+		a.i32[i] = int32(v)
+	case kInt64:
+		a.i64[i] = int64(v)
+	case kFloat32:
+		a.f32[i] = math.Float32frombits(uint32(v))
+	default:
+		a.f64[i] = math.Float64frombits(v)
+	}
+}
+
+// traNhatKy: trả các phần tử đã ghi về như cũ (đi ngược nhật ký).
+func traNhatKy(nk []byte, het uint64, mangs []*NumArray) {
+	le := binary.LittleEndian
+	dau := uint64(uintptr(unsafe.Pointer(&nk[0])))
+	for p := het; p > dau; p -= 16 {
+		o := int(p - dau - 16)
+		dc, cu := uintptr(le.Uint64(nk[o:])), le.Uint64(nk[o+8:])
+		for _, m := range mangs {
+			if d, c, co := m.vungDuLieu(); dc >= d && dc < c {
+				m.datBit(int(dc-d)/co, cu)
+				break
+			}
+		}
+	}
+}
+
+// chepLai: chép dữ liệu của mảng b (cùng kiểu, cùng độ dài) vào a.
+func (a *NumArray) chepLai(b *NumArray) {
+	copy(a.b, b.b)
+	copy(a.i16, b.i16)
+	copy(a.i32, b.i32)
+	copy(a.i64, b.i64)
+	copy(a.f32, b.f32)
+	copy(a.f64, b.f64)
+}
 
 // jitMa: mã máy của một đơn vị.
 type jitMa struct {
@@ -98,6 +223,10 @@ func jitBits(v Value) uint64 {
 		if x {
 			return 1
 		}
+	case *NumArray:
+		return uint64(uintptr(unsafe.Pointer(x)))
+	case *List:
+		return uint64(uintptr(unsafe.Pointer(x)))
 	}
 	return 0
 }
@@ -137,7 +266,7 @@ func (it *Interp) thuJit(f *Func, env *Env) (Value, bool) {
 		}
 		u = it.jitPhanTich(f, it.envHam(f), args[:n])
 		if u != nil {
-			u.ma = jitDich(u)
+			u.ma = jitDich(u, true)
 		}
 		if u == nil || u.ma == nil {
 			u = &jitDonVi{}
@@ -177,43 +306,128 @@ func (it *Interp) thuJit(f *Func, env *Env) (Value, bool) {
 			return nil, false
 		}
 	}
+	for _, d := range u.dung {
+		if bv, ok := envs[d.tu].lookup(d.sym); !ok || bv != Value(d.b) {
+			return nil, false
+		}
+	}
 	vung := jitLayVung()
 	if vung == nil {
 		return nil, false
 	}
 	ctx := vung[:jitCtxCo]
 	le := binary.LittleEndian
+	// mảng_số có thể bị ghi (để trả lại như cũ khi phải chạy lại); giá trị chứa con trỏ
+	// được giữ sống tới khi chạy xong
+	var mangs []*NumArray
+	var giu []Value
+	them := func(v Value) {
+		if m, ok := v.(*NumArray); ok && u.coGhi {
+			for _, c := range mangs {
+				if c == m {
+					return
+				}
+			}
+			mangs = append(mangs, m)
+		}
+	}
 	for i, vi := range u.vao {
 		v, ok := envs[vi.ham].lookup(vi.sym)
 		if !ok || jkCua(v) != vi.k {
 			jitTraVung(vung)
 			return nil, false
 		}
+		if laChua(vi.k) {
+			giu = append(giu, v)
+			them(v)
+		}
 		le.PutUint64(ctx[ctxVao+8*i:], jitBits(v))
 	}
 	for i := 0; i < n; i++ {
 		le.PutUint64(ctx[ctxThamSo+8*i:], jitBits(args[i]))
+		them(args[i])
 	}
 	goc := uintptr(unsafe.Pointer(&vung[0]))
 	le.PutUint64(ctx[ctxDung:], uint64(uintptr(unsafe.Pointer(&it.stop))))
 	le.PutUint64(ctx[ctxTang:], uint64(maxCallDepth-it.depth))
 	le.PutUint64(ctx[ctxDinh:], uint64((goc+uintptr(len(vung)))&^15))
 	le.PutUint64(ctx[ctxDay:], uint64(goc+jitCtxCo+64*1024))
-	le.PutUint64(ctx[ctxTT:], 1)
-	le.PutUint64(ctx[ctxDongDung:], 0)
-	chay := func() { ffiGoiThuong(u.ma.dau, []uintptr{goc}) }
-	if it.nhieuLuong() {
-		it.unblocked(chay)
-	} else {
-		chay()
+	le.PutUint64(ctx[ctxTuNguyen:], jitTuNguyen)
+	le.PutUint64(ctx[ctxTuThuc:], jitTuThuc)
+
+	ma := u.ma
+	var nk []byte        // nhật ký (cách mặc định)
+	var chup []*NumArray // bản chụp (cách chụp), cùng thứ tự với mangs
+	var tt, kq, dd uint64
+	for {
+		if u.coGhi && u.ghi.chup.Load() {
+			if ma = u.layMaChup(); ma == nil {
+				jitTraVung(vung)
+				return nil, false
+			}
+			tong := 0
+			for _, m := range mangs {
+				_, _, co := m.vungDuLieu()
+				tong += m.extLen() * co
+			}
+			if tong > 1<<30 {
+				jitTraVung(vung)
+				return nil, false
+			}
+			chup = make([]*NumArray, len(mangs))
+			for i, m := range mangs {
+				chup[i] = m.slice(0, m.extLen())
+			}
+		} else if u.coGhi {
+			nk = jitLayNK()
+			d := uint64(uintptr(unsafe.Pointer(&nk[0])))
+			le.PutUint64(ctx[ctxNK:], d)
+			le.PutUint64(ctx[ctxNKHet:], d+uint64(len(nk)))
+		}
+		le.PutUint64(ctx[ctxTT:], 1)
+		le.PutUint64(ctx[ctxDongDung:], 0)
+		chay := func() { ffiGoiThuong(ma.dau, []uintptr{goc}) }
+		if it.nhieuLuong() && !u.coChua {
+			it.unblocked(chay)
+		} else {
+			// mảng / danh sách dùng chung với luồng khác: giữ khóa trong lúc chạy
+			chay()
+		}
+		tt, kq, dd = le.Uint64(ctx[ctxTT:]), le.Uint64(ctx[ctxKQ:]), le.Uint64(ctx[ctxDongDung:])
+		if tt != jitTTNhatKyDay {
+			break
+		}
+		// nhật ký đầy: trả lại như cũ rồi chạy lại bằng cách chụp cả mảng
+		traNhatKy(nk, le.Uint64(ctx[ctxNK:]), mangs)
+		jitTraNK(nk)
+		nk = nil
+		u.ghi.chup.Store(true)
 	}
-	tt, kq, dd := le.Uint64(ctx[ctxTT:]), le.Uint64(ctx[ctxKQ:]), le.Uint64(ctx[ctxDongDung:])
-	jitTraVung(vung)
+	runtime.KeepAlive(&args)
+	runtime.KeepAlive(giu)
 	if tt != 0 && dd != 0 && atomic.LoadInt32(&it.stop) != 0 {
-		// bị dừng giữa vòng lặp: báo lỗi ở đúng dòng như bộ thông dịch
+		// bị dừng giữa vòng lặp: báo lỗi ở đúng dòng như bộ thông dịch (các phần tử đã
+		// ghi giữ nguyên, như khi bộ thông dịch bị dừng)
+		if nk != nil {
+			jitTraNK(nk)
+		}
+		jitTraVung(vung)
 		it.curMod = fns[dd>>32].mod
 		it.fail(int(uint32(dd)), "Chương trình bị dừng bởi người dùng")
 	}
+	if tt != 0 {
+		// chạy lại bằng bộ thông dịch: trả các phần tử đã ghi về như cũ
+		if nk != nil {
+			traNhatKy(nk, le.Uint64(ctx[ctxNK:]), mangs)
+		}
+		for i, c := range chup {
+			mangs[i].chepLai(c)
+		}
+	}
+	if nk != nil {
+		jitTraNK(nk)
+	}
+	jitTraVung(vung)
 	lan := atomic.AddInt32(&u.soLan, 1)
 	if tt != 0 {
 		if bo := atomic.AddInt32(&u.soBo, 1); bo >= 4 && bo*4 > lan {

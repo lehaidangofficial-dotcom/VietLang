@@ -813,7 +813,7 @@ in(chờ(t))
 - câu lệnh là `đặt`, gán, `nếu`, `khi`, `lặp … từ … đến … [bước …]`, `thoát`, `tiếp`, `trả về`, gọi hàm khác cũng dịch được (kể cả đệ quy, gọi qua lại);
 - có ít nhất một vòng lặp hoặc lời gọi hàm (hàm quá ngắn thì không đáng dịch).
 
-Hàm dùng chuỗi, danh sách, từ điển, lớp, `thử … bắt`, hàm vô danh, `in(...)` hay hàm có sẵn thì vẫn chạy bằng bộ thông dịch như trước. Chương trình không phải sửa gì.
+Hàm dùng chuỗi, danh sách, từ điển, lớp, `thử … bắt`, hàm vô danh, `in(...)` hay hàm có sẵn thì vẫn chạy bằng bộ thông dịch như trước (trừ mảng số, danh sách số và vài hàm có sẵn, xem mục 13.16). Chương trình không phải sửa gì.
 
 Kết quả luôn giống bộ thông dịch: số nguyên tràn 64 bit tự chuyển sang số nguyên lớn, `/` giữa hai số nguyên chia hết cho ra số nguyên, `//` và `%` làm tròn xuống, chia cho 0 báo lỗi đúng dòng, Ctrl+C dừng được cả vòng lặp vô hạn. Gặp trường hợp mã máy không xử lý, hàm tự quay về bộ thông dịch.
 
@@ -831,10 +831,39 @@ Không cần sửa mã; chương trình cũ chạy y như trước, chỉ nhanh 
 
 Đo bằng `vi_du/do_toc_do_chung.viet` (bản Rust: `cong_cu/do_toc_do/do_toc_do_chung.rs`): tạo đối tượng và gọi phương thức nhanh hơn bản 1.5 khoảng 2,4 lần, từ điển khóa chuỗi nhanh hơn khoảng 8%.
 
+### 13.16 Mảng số và danh sách số chạy bằng mã máy (mới, giai đoạn 9)
+
+Phần dịch ra mã máy (mục 13.14) nay nhận thêm hàm làm việc với `mảng_số` và danh sách số. Chương trình không phải sửa gì. Hàm được dịch khi, ngoài các điều kiện ở mục 13.14, nó chỉ dùng thêm:
+
+- đọc `a[i]` và gán `a[i] = x` với `a` là `mảng_số` (mọi kiểu: `byte`, `nguyên16`, `nguyên32`, `nguyên64`, `thực32`, `thực64`);
+- đọc `ds[i]` với `ds` là danh sách số nguyên hoặc số thực;
+- các hàm có sẵn `độ_dài`, `căn`, `tuyệt_đối`;
+- phép `//`, `%`, `/` cho một hằng số nguyên được tính bằng phép dịch bit và phép nhân thay cho phép chia (nhanh hơn nhiều).
+
+Kết quả vẫn giống hệt bộ thông dịch:
+
+- chỉ số âm đếm từ cuối, chỉ số ngoài phạm vi báo đúng lỗi như trước;
+- gán vào `mảng_số` vẫn đổi kiểu và cắt bớt như cũ (ví dụ `byte` lấy 8 bit thấp, số thực gán vào mảng nguyên bị bỏ phần lẻ);
+- khi mã máy phải dừng giữa chừng để bộ thông dịch chạy lại (ví dụ số vượt 64 bit, phần tử danh sách không phải số), mọi chỗ đã gán vào mảng được trả về giá trị cũ trước, nên không có phần tử nào bị gán hai lần;
+- nếu `độ_dài`, `căn`, `tuyệt_đối` bị đặt lại thành hàm khác, hàm tự chạy bằng bộ thông dịch.
+
+Chưa dịch: gán vào danh sách (`ds[i] = x`), tạo mảng hay danh sách mới bên trong hàm, chuỗi, từ điển, lớp. Những hàm đó vẫn chạy bằng bộ thông dịch như trước.
+
+Đo bằng `vi_du/do_toc_do_mang.viet` (bản Rust tương ứng: `cong_cu/do_toc_do/do_toc_do_mang.rs`, dịch bằng `rustc -O`), lần nhanh nhất trong 6 lần chạy:
+
+| Bài | VietLang 1.5 | VietLang mới | Rust |
+|---|---|---|---|
+| sàng số nguyên tố đến 10 triệu, mảng `byte` | 2444 ms | 79 ms | 46 ms |
+| nhân hai ma trận 200×200, mảng `thực64` | 1473 ms | 20 ms | 3 ms |
+| cộng danh sách 1 triệu số, 10 lượt | 594 ms | 59 ms | 14 ms |
+| đếm tần suất 10 triệu số, mảng `nguyên32` | 1689 ms | 72 ms | 11 ms |
+
+Vậy mã làm việc với mảng số nhanh hơn trước 10 đến 70 lần, chậm hơn Rust khoảng 2 đến 7 lần.
+
 ## 14. Những thứ VietLang **chưa** có
 
 Khối lệnh không dùng `{}`. `++` / `--` chỉ dùng làm câu lệnh riêng, không dùng bên trong biểu thức (`a = b++` là lỗi).
-Chỉ hàm tính toán số mới được dịch ra mã máy (mục 13.14); phần còn lại vẫn là bộ thông dịch (tốc độ cỡ Python). `--dong-goi` gói bộ thông dịch + mã vào một .exe chứ chưa tạo .exe toàn mã máy.
+Chỉ hàm tính toán số, đọc ghi `mảng_số` và đọc danh sách số mới được dịch ra mã máy (mục 13.14, 13.16); phần còn lại vẫn là bộ thông dịch (tốc độ cỡ Python). `--dong-goi` gói bộ thông dịch + mã vào một .exe chứ chưa tạo .exe toàn mã máy.
 
 Hàm có sẵn dùng sai số lượng tham số hoặc sai kiểu sẽ báo lỗi tiếng Việt kèm số dòng.
 
