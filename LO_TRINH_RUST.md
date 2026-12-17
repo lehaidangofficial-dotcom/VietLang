@@ -68,6 +68,19 @@ Chưa làm (bước sau): hàm có chuỗi, danh sách, từ điển, lớp, `th
 
 Mã thường vẫn chạy bằng bộ thông dịch nên còn chậm hơn Rust nhiều (4 đến 30 lần); bước tiếp theo là đưa danh sách số vào phần dịch ra mã máy.
 
+**9. Mảng số và danh sách số chạy bằng mã máy (đã làm).** Hàm đọc, ghi `mảng_số` (mọi kiểu phần tử) và đọc danh sách số giờ cũng được dịch ra mã máy, cùng `độ_dài`, `căn`, `tuyệt_đối`; phép chia cho hằng số được thay bằng phép nhân. Lỗi chỉ số, đổi kiểu khi gán giữ nguyên như trước; khi phải quay về bộ thông dịch, các phần tử đã gán được trả lại giá trị cũ. Chi tiết: mục 13.16 trong `DacTa_VietLang.md`.
+
+Đo bằng `vi_du/do_toc_do_mang.viet`, bản Rust `cong_cu/do_toc_do/do_toc_do_mang.rs` (`rustc -O`), cùng máy, lần nhanh nhất trong 6 lần chạy:
+
+| Bài | VietLang 1.5 | VietLang mới | Rust |
+|---|---|---|---|
+| sàng số nguyên tố đến 10 triệu | 2444 ms | 79 ms | 46 ms |
+| nhân ma trận 200×200 | 1473 ms | 20 ms | 3 ms |
+| cộng danh sách 1 triệu số, 10 lượt | 594 ms | 59 ms | 14 ms |
+| đếm tần suất 10 triệu số | 1689 ms | 72 ms | 11 ms |
+
+Chưa làm: gán vào danh sách, tạo mảng mới trong hàm, chuỗi, từ điển và lớp vẫn chạy bằng bộ thông dịch.
+
 ## Vì sao không làm "quyền sở hữu và mượn" giống hệt Rust
 
 Đây là phần khó học nhất của Rust. Rust cần nó vì Rust không có bộ dọn rác. VietLang đã an toàn bộ nhớ nhờ bộ dọn rác, nên thêm phần này chỉ làm ngôn ngữ khó hơn mà không an toàn hơn. Thay vào đó VietLang lấy phần có ích cho người viết mã: biến `hằng` (giai đoạn 2) và luật an toàn giữa các luồng (giai đoạn 6).

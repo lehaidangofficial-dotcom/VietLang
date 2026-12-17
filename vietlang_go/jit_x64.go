@@ -15,8 +15,18 @@ package main
 // Gặp trường hợp hiếm (tràn số, chia cho 0, chia không hết, đệ quy quá sâu, bị dừng...)
 // mã nhảy tới nhãn 'bỏ': trả ngăn xếp về như lúc vào, báo trạng thái 1 để bộ thông
 // dịch chạy lại cả lần gọi.
+//
+// Giai đoạn 9: biến mảng_số / danh sách giữ con trỏ tới đối tượng Go (NumArray, List).
+// Đọc a[i] kiểm tra chỉ số (âm thì đếm từ cuối, ngoài phạm vi thì chạy lại); đọc phần tử
+// danh sách kiểm tra từ kiểu của Value. Ghi a[i] (chỉ mảng_số) lưu địa chỉ và giá trị cũ
+// vào nhật ký trước (bản mã 'nhatKy'), nhật ký đầy thì báo trạng thái 2.
 
-import "math"
+import (
+	"math"
+	"math/big"
+	"math/bits"
+	"unsafe"
+)
 
 const jitCoMay = true
 
@@ -229,6 +239,8 @@ type jitSinh struct {
 	hamSo    int
 	dungCho  [][2]int // chỗ kiểm tra cờ dừng trong vòng lặp: nhãn, số dòng
 	hong     bool
+	nhatKy   bool // ghi nhật ký trước khi ghi phần tử mảng
+	boDay    int  // nhãn: nhật ký đầy
 }
 
 // xemDungO: kiểm tra cờ dừng ở vòng lặp dòng 'dong'; bị dừng thì ghi lại hàm và dòng
@@ -263,7 +275,11 @@ func (g *jitSinh) chonThanhGhi(h *jitHam) []int {
 				nang[h.o[x.name]] += w
 			case *Assign:
 				bt(x.val, w)
-				nang[h.o[x.target.(*Var).name]] += w
+				if v, ok := x.target.(*Var); ok {
+					nang[h.o[v.name]] += w
+				} else {
+					bt(x.target, w)
+				}
 			case *ExprStmt:
 				bt(x.e, w)
 			case *Return:
@@ -339,11 +355,13 @@ func (g *jitSinh) oSo(ten string) int {
 	return i
 }
 
-// jitDich: sinh mã máy cho cả đơn vị. Trả nil nếu không làm được.
-func jitDich(u *jitDonVi) *jitMa {
-	g := &jitSinh{a: &jitAsm{}, u: u}
+// jitDich: sinh mã máy cho cả đơn vị. Trả nil nếu không làm được. nhatKy: ghi nhật ký
+// trước mỗi lần ghi phần tử mảng (false: bản dùng khi đã chụp cả mảng trước khi chạy).
+func jitDich(u *jitDonVi, nhatKy bool) *jitMa {
+	g := &jitSinh{a: &jitAsm{}, u: u, nhatKy: nhatKy}
 	a := g.a
 	g.bo = a.nhanMoi()
+	g.boDay = a.nhanMoi()
 	for range u.hams {
 		g.hamNhan = append(g.hamNhan, a.nhanMoi())
 	}
@@ -374,6 +392,10 @@ func jitDich(u *jitDonVi) *jitMa {
 	a.by(0xC3)
 	a.dat(g.bo)
 	a.movImm(rAX, 1)
+	a.luu(r15, ctxTT, rAX)
+	a.jmp(xongNhan)
+	a.dat(g.boDay)
+	a.movImm(rAX, jitTTNhatKyDay)
 	a.luu(r15, ctxTT, rAX)
 	a.jmp(xongNhan)
 
@@ -503,6 +525,10 @@ func (g *jitSinh) cau(s Stmt) {
 		g.bt(x.val)
 		g.luuO(g.oSo(x.name), rAX)
 	case *Assign:
+		if ix, ok := x.target.(*Index); ok {
+			g.ganPhanTu(x, ix)
+			return
+		}
 		g.bt(x.val)
 		g.luuO(g.oSo(x.target.(*Var).name), rAX)
 	case *ExprStmt:
@@ -782,6 +808,10 @@ func (g *jitSinh) saiRax(k jk, l int) {
 }
 
 func (g *jitSinh) goi(c *Call) {
+	if loai, ok := g.h.dungI[c]; ok {
+		g.coSan(c, loai)
+		return
+	}
 	gi, ok := g.h.goiI[c]
 	if !ok {
 		g.hong = true
@@ -853,6 +883,8 @@ func (g *jitSinh) bt(e Expr) {
 		g.goi(x)
 	case *Bin:
 		g.bin(x)
+	case *Index:
+		g.docPhanTu(x)
 	default:
 		g.hong = true
 	}
@@ -861,6 +893,9 @@ func (g *jitSinh) bt(e Expr) {
 func (g *jitSinh) bin(x *Bin) {
 	a := g.a
 	kl, kr := g.k(x.l), g.k(x.r)
+	if kl == jkNguyen && kr == jkNguyen && g.chiaHang(x) {
+		return
+	}
 	if kl == jkThuc || kr == jkThuc {
 		if !laSoSanh(x.op) {
 			g.btX(x)
@@ -1072,4 +1107,303 @@ func (g *jitSinh) phepX(op int) {
 	default:
 		g.hong = true
 	}
+}
+
+// ---------------------------------------------------------------- mảng_số, danh sách (giai đoạn 9)
+
+// Lệnh dùng ô nhớ [rdx] (mod 00, rm = rdx).
+func (a *jitAsm) quaRDX(reg int, op ...byte) {
+	a.by(op...)
+	a.by(byte((reg&7)<<3 | rDX))
+}
+
+// jitMangDL: độ lệch (trong NumArray) của lát cắt chứa dữ liệu, và cỡ một phần tử.
+func jitMangDL(k jk) (int32, int) {
+	var m NumArray
+	switch k {
+	case jkMangByte:
+		return int32(unsafe.Offsetof(m.b)), 1
+	case jkMang16:
+		return int32(unsafe.Offsetof(m.i16)), 2
+	case jkMang32:
+		return int32(unsafe.Offsetof(m.i32)), 4
+	case jkMang64:
+		return int32(unsafe.Offsetof(m.i64)), 8
+	case jkMangT32:
+		return int32(unsafe.Offsetof(m.f32)), 4
+	}
+	return int32(unsafe.Offsetof(m.f64)), 8
+}
+
+var jitDSDL = int32(unsafe.Offsetof(List{}.items))
+
+// diaChi: rax = chỉ số, rdx = con trỏ tới mảng / danh sách kiểu k. Kiểm tra chỉ số như
+// bộ thông dịch (âm thì cộng độ dài, ngoài phạm vi thì chạy lại để báo lỗi), rồi để
+// địa chỉ phần tử trong rdx. Dùng rcx.
+func (g *jitSinh) diaChi(k jk) {
+	a := g.a
+	off, co := jitDSDL, 16
+	if laMang(k) {
+		off, co = jitMangDL(k)
+	}
+	duong := a.nhanMoi()
+	a.nap(rCX, rDX, off+8) // độ dài
+	a.rr(0x85, rAX, rAX)
+	a.jcc(ccNS, duong)
+	a.rr(0x01, rAX, rCX)
+	a.dat(duong)
+	a.rr(0x39, rAX, rCX)
+	a.jcc(ccAE, g.bo) // so sánh không dấu: âm hoặc >= độ dài
+	a.nap(rDX, rDX, off)
+	if co == 16 {
+		a.by(0x48, 0xC1, 0xE0, 4) // shl rax, 4
+		a.rr(0x01, rDX, rAX)
+		return
+	}
+	sc := map[int]byte{1: 0, 2: 1, 4: 2, 8: 3}[co]
+	a.by(0x48, 0x8D, 0x14, sc<<6|rAX<<3|rDX) // lea rdx, [rdx + rax*co]
+}
+
+// docPhanTu: a[i] vào rax (số thực dưới dạng bit).
+func (g *jitSinh) docPhanTu(x *Index) {
+	a := g.a
+	k := g.k(x.obj)
+	g.bt(x.idx)
+	g.nap(x.obj, rDX)
+	g.diaChi(k)
+	switch k {
+	case jkMangByte:
+		a.quaRDX(rAX, 0x0F, 0xB6) // movzx eax, byte [rdx]
+	case jkMang16:
+		a.quaRDX(rAX, 0x48, 0x0F, 0xBF) // movsx rax, word [rdx]
+	case jkMang32:
+		a.quaRDX(rAX, 0x48, 0x63) // movsxd rax, dword [rdx]
+	case jkMang64, jkMangT64:
+		a.quaRDX(rAX, 0x48, 0x8B) // mov rax, [rdx]
+	case jkMangT32:
+		a.quaRDX(0, 0xF3, 0x0F, 0x10) // movss xmm0, [rdx]
+		a.by(0xF3, 0x0F, 0x5A, 0xC0)  // cvtss2sd xmm0, xmm0
+		a.movqRX(rAX, 0)
+	case jkDSNguyen, jkDSThuc:
+		tu := int32(ctxTuNguyen)
+		if k == jkDSThuc {
+			tu = ctxTuThuc
+		}
+		a.quaRDX(rCX, 0x48, 0x8B) // mov rcx, [rdx]: từ kiểu
+		a.by(rexW(rCX, r15), 0x3B)
+		a.mem(rCX, r15, tu) // cmp rcx, [r15+tu]
+		a.jcc(ccNE, g.bo)   // phần tử khác kiểu: để bộ thông dịch lo
+		a.nap(rAX, rDX, 8)
+		a.nap(rAX, rAX, 0)
+	default:
+		g.hong = true
+	}
+}
+
+// ganPhanTu: a[i] = giá trị (a là mảng_số).
+func (g *jitSinh) ganPhanTu(x *Assign, ix *Index) {
+	a := g.a
+	k, kv := g.k(ix.obj), g.k(x.val)
+	if !laMang(k) {
+		g.hong = true
+		return
+	}
+	if g.donGian(x.val) {
+		g.bt(ix.idx)
+		g.nap(ix.obj, rDX)
+		g.diaChi(k)
+		g.nap(x.val, rAX)
+	} else {
+		g.bt(x.val)
+		g.day()
+		g.bt(ix.idx)
+		g.nap(ix.obj, rDX)
+		g.diaChi(k)
+		g.rut(rAX)
+	}
+	// đổi giá trị sang kiểu phần tử, như NumArray.setI / setF
+	switch k {
+	case jkMangT64:
+		if kv != jkThuc {
+			a.cvtsi2sd(0, rAX)
+			a.movqRX(rAX, 0)
+		}
+	case jkMangT32:
+		if kv != jkThuc {
+			a.xorpd(0, 0)
+			a.by(0xF3, 0x48, 0x0F, 0x2A, 0xC0) // cvtsi2ss xmm0, rax
+		} else {
+			a.movqXR(0, rAX)
+			a.by(0xF2, 0x0F, 0x5A, 0xC0) // cvtsd2ss xmm0, xmm0
+		}
+		a.by(0x66, 0x0F, 0x7E, 0xC0) // movd eax, xmm0
+	default:
+		if kv == jkThuc {
+			// cắt phần lẻ; NaN, vô cực, quá lớn: để bộ thông dịch lo
+			a.movqXR(0, rAX)
+			a.by(0xF2, 0x48, 0x0F, 0x2C, 0xC0) // cvttsd2si rax, xmm0
+			a.movImm(rCX, math.MinInt64)
+			a.rr(0x39, rAX, rCX)
+			a.jcc(ccE, g.bo)
+		}
+	}
+	_, co := jitMangDL(k)
+	if g.nhatKy {
+		// nhật ký: [địa chỉ, giá trị cũ]
+		a.nap(rCX, r15, ctxNK)
+		a.by(rexW(rCX, r15), 0x3B)
+		a.mem(rCX, r15, ctxNKHet)
+		a.jcc(ccAE, g.boDay)
+		a.luu(rCX, 0, rDX)
+		g.day()
+		switch co {
+		case 1:
+			a.quaRDX(rAX, 0x0F, 0xB6) // movzx eax, byte [rdx]
+		case 2:
+			a.quaRDX(rAX, 0x0F, 0xB7) // movzx eax, word [rdx]
+		case 4:
+			a.quaRDX(rAX, 0x8B) // mov eax, dword [rdx]
+		default:
+			a.quaRDX(rAX, 0x48, 0x8B)
+		}
+		a.luu(rCX, 8, rAX)
+		g.rut(rAX)
+		a.grp1Imm(0, rCX, 16)
+		a.luu(r15, ctxNK, rCX)
+	}
+	switch co {
+	case 1:
+		a.quaRDX(rAX, 0x88) // mov [rdx], al
+	case 2:
+		a.quaRDX(rAX, 0x66, 0x89) // mov [rdx], ax
+	case 4:
+		a.quaRDX(rAX, 0x89) // mov [rdx], eax
+	default:
+		a.quaRDX(rAX, 0x48, 0x89) // mov [rdx], rax
+	}
+}
+
+// coSan: hàm có sẵn độ_dài, căn, tuyệt_đối; kết quả trong rax.
+func (g *jitSinh) coSan(c *Call, loai int) {
+	a := g.a
+	arg := c.args[0]
+	k := g.k(arg)
+	switch loai {
+	case jdDoDai:
+		g.bt(arg)
+		off := jitDSDL
+		if laMang(k) {
+			off, _ = jitMangDL(k)
+		}
+		a.nap(rAX, rAX, off+8)
+	case jdCan:
+		g.btX(arg)
+		a.xorpd(1, 1)
+		a.ucomisd(0, 1)
+		a.jcc(ccB, g.bo)             // số âm (hoặc NaN): để bộ thông dịch báo lỗi / lo
+		a.by(0xF2, 0x0F, 0x51, 0xC0) // sqrtsd xmm0, xmm0
+		a.movqRX(rAX, 0)
+	case jdTuyetDoi:
+		g.bt(arg)
+		if k == jkThuc {
+			a.by(0x48, 0x0F, 0xBA, 0xF0, 63) // btr rax, 63 (như math.Abs)
+			return
+		}
+		a.rr(0x89, rCX, rAX)
+		a.by(0x48, 0xC1, 0xF9, 63) // sar rcx, 63
+		a.rr(0x31, rAX, rCX)
+		a.rr(0x29, rAX, rCX)
+		a.jcc(ccO, g.bo) // -2^63: kết quả là số nguyên lớn
+	default:
+		g.hong = true
+	}
+}
+
+// ---------------------------------------------------------------- chia cho hằng số
+
+// jitMagic: số nhân "ma thuật" để chia số nguyên có dấu 64 bit cho hằng c (c > 2, không
+// phải lũy thừa của 2): trunc(x / c) = (hi(x * M) >> s) - (x >> 63), với M = ⌈2^(64+s) / c⌉,
+// s = độ dài bit của c - 1 (M nằm trong [2^63, 2^64), xem Hacker's Delight, mục 10-3).
+func jitMagic(c int64) (s uint, m uint64) {
+	s = uint(bits.Len64(uint64(c)) - 1)
+	C := big.NewInt(c)
+	M := new(big.Int).Lsh(big.NewInt(1), 64+s)
+	M.Add(M, C)
+	M.Sub(M, big.NewInt(1))
+	M.Div(M, C)
+	return s, M.Uint64()
+}
+
+// chiaHang: x // c, x % c, x / c với c là hằng số nguyên dương nhỏ: thay lệnh chia (rất
+// chậm) bằng dịch bit hoặc nhân. Kết quả giống hệt phép chia thường (làm tròn xuống, số
+// dư cùng dấu với số chia; '/' không chia hết thì chạy lại để ra số thực).
+func (g *jitSinh) chiaHang(x *Bin) bool {
+	if x.op != opDiv && x.op != opFloorDiv && x.op != opMod {
+		return false
+	}
+	l, ok := x.r.(*Lit)
+	if !ok {
+		return false
+	}
+	c, ok := l.val.(int64)
+	if !ok || c < 2 || c > math.MaxInt32 {
+		return false
+	}
+	a := g.a
+	g.bt(x.l)
+	if c&(c-1) == 0 {
+		k := byte(bits.TrailingZeros64(uint64(c)))
+		switch x.op {
+		case opMod:
+			a.by(0x48, 0x25) // and rax, c-1
+			a.u32(uint32(c - 1))
+		case opDiv:
+			a.by(0x48, 0xA9) // test rax, c-1
+			a.u32(uint32(c - 1))
+			a.jcc(ccNE, g.bo)
+			a.by(0x48, 0xC1, 0xF8, k) // sar rax, k
+		default:
+			a.by(0x48, 0xC1, 0xF8, k) // sar rax, k
+		}
+		return true
+	}
+	s, m := jitMagic(c)
+	a.rr(0x89, rCX, rAX) // rcx = x
+	if m&1 == 0 {
+		a.movImm(rAX, int64(m>>1))
+		a.by(0x48, 0xF7, 0xE9) // imul rcx: rdx:rax = rax * rcx
+		if s > 1 {
+			a.by(0x48, 0xC1, 0xFA, byte(s-1)) // sar rdx, s-1
+		}
+	} else {
+		a.movImm(rAX, int64(m))
+		a.by(0x48, 0xF7, 0xE9) // imul rcx
+		a.rr(0x01, rDX, rCX)   // add rdx, rcx
+		a.by(0x48, 0xC1, 0xFA, byte(s))
+	}
+	a.rr(0x89, rAX, rCX)
+	a.by(0x48, 0xC1, 0xF8, 63) // sar rax, 63
+	a.rr(0x29, rDX, rAX)       // rdx = trunc(x / c)
+	// số dư: rcx = x - q*c
+	a.by(0x48, 0x69, 0xC2) // imul rax, rdx, c
+	a.u32(uint32(c))
+	a.rr(0x29, rCX, rAX)
+	// làm tròn xuống: số dư âm thì q -= 1, dư += c
+	duong := a.nhanMoi()
+	a.rr(0x85, rCX, rCX)
+	a.jcc(ccNS, duong)
+	a.incdec(1, rDX)
+	a.grp1Imm(0, rCX, int32(c))
+	a.dat(duong)
+	switch x.op {
+	case opMod:
+		a.rr(0x89, rAX, rCX)
+	case opDiv:
+		a.rr(0x85, rCX, rCX)
+		a.jcc(ccNE, g.bo)
+		a.rr(0x89, rAX, rDX)
+	default:
+		a.rr(0x89, rAX, rDX)
+	}
+	return true
 }

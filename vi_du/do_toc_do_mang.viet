@@ -1,0 +1,80 @@
+# Đo tốc độ mã làm việc với mảng_số và danh sách số (giai đoạn 9: chạy bằng mã máy).
+# Bản Rust tương ứng: cong_cu/do_toc_do/do_toc_do_mang.rs
+# Chạy: vietlang vi_du/do_toc_do_mang.viet
+hàm sang_nt(a, n)
+    lặp i từ 2 đến n làm
+        a[i] = 1
+    hết
+    đặt i = 2
+    khi i * i <= n làm
+        nếu a[i] == 1 thì
+            đặt j = i * i
+            khi j <= n làm
+                a[j] = 0
+                j = j + i
+            hết
+        hết
+        i = i + 1
+    hết
+    đặt dem = 0
+    lặp k từ 2 đến n làm
+        dem = dem + a[k]
+    hết
+    trả về dem
+hết
+hàm nhan_ma_tran(a, b, c, n)
+    lặp i từ 0 đến n - 1 làm
+        lặp j từ 0 đến n - 1 làm
+            đặt s = 0.0
+            lặp k từ 0 đến n - 1 làm
+                s = s + a[i * n + k] * b[k * n + j]
+            hết
+            c[i * n + j] = s
+        hết
+    hết
+    trả về c[n * n - 1]
+hết
+hàm tong_ds(ds)
+    đặt t = 0
+    lặp lan từ 1 đến 10 làm
+        lặp i từ 0 đến độ_dài(ds) - 1 làm
+            t = t + ds[i] % 7
+        hết
+    hết
+    trả về t
+hết
+hàm tan_suat(dem, n)
+    đặt x = 12345
+    lặp i từ 1 đến n làm
+        x = (x * 1103515245 + 12345) % 2147483648
+        dem[x % 1000] = dem[x % 1000] + 1
+    hết
+    đặt lon = 0
+    lặp i từ 0 đến 999 làm
+        nếu dem[i] > lon thì
+            lon = dem[i]
+        hết
+    hết
+    trả về lon
+hết
+hàm đo(ten, f, a, b)
+    đặt t = thời_gian()
+    đặt kq = f(a, b)
+    in(ten, kq, "ms:", làm_tròn((thời_gian() - t) * 1000))
+hết
+đặt n = 10000000
+đo("sang_nt(1e7)", sang_nt, mảng_số("byte", n + 1), n)
+đặt m = 200
+đặt a = mảng_số("thực64", m * m)
+đặt b = mảng_số("thực64", m * m)
+lặp i từ 0 đến m * m - 1 làm
+    a[i] = (i % 17) * 0.5
+    b[i] = (i % 13) * 0.25
+hết
+đặt t = thời_gian()
+đặt kq = nhan_ma_tran(a, b, mảng_số("thực64", m * m), m)
+in("ma_tran(200)", kq, "ms:", làm_tròn((thời_gian() - t) * 1000))
+đo("tong_ds(1e6 x10)", hàm(ds, _k)
+    trả về tong_ds(ds)
+hết, dải(1000000), 0)
+đo("tan_suat(1e7)", tan_suat, mảng_số("nguyên32", 1000), 10000000)
