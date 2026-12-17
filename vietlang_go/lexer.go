@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -95,8 +96,11 @@ type Token struct {
 }
 
 var internTab = map[string]string{}
+var internMu sync.Mutex
 
 func intern(s string) string {
+	internMu.Lock()
+	defer internMu.Unlock()
 	if v, ok := internTab[s]; ok {
 		return v
 	}

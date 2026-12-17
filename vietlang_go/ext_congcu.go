@@ -193,10 +193,13 @@ func (it *Interp) debugVars(env *Env) {
 	for e := env; e != nil && e != it.root; e = e.parent {
 		isGlobal := e == it.globals
 		add := func(s Sym, v Value) {
-			if v == unsetV || int(s) >= len(symNames) {
+			if v == unsetV {
 				return
 			}
-			name := symNames[s]
+			name := symName(s)
+			if name == "" {
+				return
+			}
 			if seen[name] {
 				return
 			}

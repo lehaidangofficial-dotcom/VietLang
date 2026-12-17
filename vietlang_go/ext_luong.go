@@ -29,17 +29,36 @@ func (it *Interp) tick() {
 	if it != mainInterp && mainInterp != nil && atomic.LoadInt32(&mainInterp.stop) != 0 {
 		atomic.StoreInt32(&it.stop, 1)
 	}
-	gil.Unlock()
+	k := it.khoa()
+	k.Unlock()
 	runtime.Gosched()
-	gil.Lock()
+	k.Lock()
 }
 
 // unblocked: chạy f (một việc chờ đợi) khi đã nhả khóa toàn cục.
 // f không được đụng tới giá trị của chương trình VietLang.
 func (it *Interp) unblocked(f func()) {
-	gil.Unlock()
-	defer gil.Lock()
+	k := it.khoa()
+	k.Unlock()
+	defer k.Lock()
 	f()
+}
+
+// nhieuLuong: thế giới của it có nhiều luồng thay phiên (cần nhường lượt định kỳ).
+// Luồng riêng (thế giới khác) chạy song song thật nên không tính.
+func (it *Interp) nhieuLuong() bool {
+	if it.tg == nil {
+		return atomic.LoadInt32(&threadsOn) != 0
+	}
+	return atomic.LoadInt32(&it.tg.coLuong) != 0
+}
+
+// khoa: khóa của thế giới chứa bộ thông dịch này (chương trình chính: gil).
+func (it *Interp) khoa() *sync.Mutex {
+	if it.tg == nil {
+		return &gil
+	}
+	return &it.tg.khoa
 }
 
 // ---------------------------------------------------------------- Luồng
@@ -49,12 +68,25 @@ type Thread struct {
 	result Value
 	err    *VietError
 	errMsg string
+	rieng  bool // luồng riêng (giai đoạn 6)
 }
 
 var threadSeq int64
 
-func (t *Thread) extType() string          { return "luồng" }
-func (t *Thread) extStr(it *Interp) string { return fmt.Sprintf("<luồng %d>", t.id) }
+func (t *Thread) extType() string { return "luồng" }
+func (t *Thread) extStr(it *Interp) string {
+	if t.rieng {
+		return fmt.Sprintf("<luồng riêng %d>", t.id)
+	}
+	return fmt.Sprintf("<luồng %d>", t.id)
+}
+
+func (t *Thread) ten() string {
+	if t.rieng {
+		return fmt.Sprintf("luồng riêng %d", t.id)
+	}
+	return fmt.Sprintf("luồng %d", t.id)
+}
 
 func (it *Interp) spawn(f Value, args []Value) *Thread {
 	switch f.(type) {
@@ -64,11 +96,16 @@ func (it *Interp) spawn(f Value, args []Value) *Thread {
 	}
 	child := it.newChild()
 	t := &Thread{id: atomic.AddInt64(&threadSeq, 1), done: make(chan struct{})}
-	atomic.StoreInt32(&threadsOn, 1)
+	if it.tg == nil {
+		atomic.StoreInt32(&threadsOn, 1)
+	} else {
+		atomic.StoreInt32(&it.tg.coLuong, 1)
+	}
 	atomic.AddInt32(&liveThreads, 1)
 	line := it.callLine
+	k := it.khoa()
 	go func() {
-		gil.Lock()
+		k.Lock()
 		defer func() {
 			if r := recover(); r != nil {
 				switch x := r.(type) {
@@ -76,7 +113,7 @@ func (it *Interp) spawn(f Value, args []Value) *Thread {
 					t.err = x
 				case exitSignal:
 					flushOut()
-					gil.Unlock()
+					k.Unlock()
 					osExit(x.code)
 				default:
 					t.errMsg = fmt.Sprint(r)
@@ -84,7 +121,7 @@ func (it *Interp) spawn(f Value, args []Value) *Thread {
 			}
 			atomic.AddInt32(&liveThreads, -1)
 			close(t.done)
-			gil.Unlock()
+			k.Unlock()
 		}()
 		t.result = child.call(f, args, line)
 	}()
@@ -94,7 +131,7 @@ func (it *Interp) spawn(f Value, args []Value) *Thread {
 // newChild: bộ thông dịch con dùng chung biến toàn cục, có ngăn xếp riêng.
 func (it *Interp) newChild() *Interp {
 	return &Interp{
-		root: it.root, globals: it.globals, baseDir: it.baseDir, modules: it.modules,
+		root: it.root, globals: it.globals, baseDir: it.baseDir, modules: it.modules, tg: it.tg,
 		curMod: it.curMod, argv: it.argv, vfs: it.vfs,
 		astack: make([]Value, 1024),
 	}
@@ -105,6 +142,7 @@ type Channel struct {
 	ch     chan Value
 	closed int32
 	mu     sync.Mutex
+	chung  int32 // 1: kênh đã mang sang luồng riêng, giá trị gửi qua được chép
 }
 
 func (c *Channel) extType() string { return "kênh" }
@@ -187,10 +225,10 @@ func installThreads(it *Interp, reg regFn) {
 			return nil
 		}
 		if t.err != nil {
-			it.bfail("Lỗi trong luồng %d: %s", t.id, t.err.Error())
+			it.bfail("Lỗi trong %s: %s", t.ten(), t.err.Error())
 		}
 		if t.errMsg != "" {
-			it.bfail("Lỗi trong luồng %d: %s", t.id, t.errMsg)
+			it.bfail("Lỗi trong %s: %s", t.ten(), t.errMsg)
 		}
 		return t.result
 	})
@@ -223,6 +261,9 @@ func installThreads(it *Interp, reg regFn) {
 			it.bfail("Không thể gửi vào kênh đã đóng")
 		}
 		v := a[1]
+		if atomic.LoadInt32(&c.chung) != 0 {
+			v = it.chepRa(v, nil)
+		}
 		select {
 		case c.ch <- v:
 			return nil

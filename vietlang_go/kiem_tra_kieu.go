@@ -47,6 +47,7 @@ func kiemTraKieu(prog []Stmt) []*VietError {
 	sc := &ktPham{bien: map[string]*ktBien{}}
 	k.thuThap(prog, sc)
 	k.cauLenh(prog, sc)
+	k.loi = append(k.loi, kiemTraLuongRieng(prog, maxLoiKieu-len(k.loi))...)
 	return k.loi
 }
 

@@ -1,0 +1,6 @@
+[1, 4, 9, 16, 25]
+[36, 49]
+[1, 2, 3] [1, 2]
+210 20
+600
+bắt được: Lỗi trong song_song (phần tử thứ 2): Lỗi (dòng 40): Chia cho 0
