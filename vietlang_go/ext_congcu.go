@@ -55,6 +55,10 @@ func stmtLine(st Stmt) int {
 		return s.line
 	case *Import:
 		return s.line
+	case *Match:
+		return s.line
+	case *EnumDef:
+		return s.line
 	case *Switch:
 		return s.line
 	}

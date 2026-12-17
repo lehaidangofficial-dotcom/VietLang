@@ -8,6 +8,8 @@ type FnInfo struct {
 	typed  bool
 	ptypes []*Kieu
 	ret    *Kieu
+	// mới 1.5: thân hàm có dùng dấu ? (chuyển lỗi lên)
+	hasProp bool
 }
 
 func newFnInfo(params []string, body []Stmt) *FnInfo {
@@ -57,6 +59,16 @@ func stmtMakeClosure(s Stmt) bool {
 		return exprMakeClosure(n.path)
 	case *FuncDef, *ClassDef:
 		return true
+	case *Match:
+		if exprMakeClosure(n.subj) || stmtsMakeClosure(n.els) {
+			return true
+		}
+		for _, a := range n.arms {
+			if exprMakeClosure(a.guard) || stmtsMakeClosure(a.body) {
+				return true
+			}
+		}
+		return false
 	}
 	return true
 }
@@ -107,6 +119,10 @@ func exprMakeClosure(e Expr) bool {
 		return false
 	case *Lambda:
 		return true
+	case *Coalesce:
+		return exprMakeClosure(n.l) || exprMakeClosure(n.r)
+	case *Propagate:
+		return exprMakeClosure(n.e)
 	}
 	return true
 }

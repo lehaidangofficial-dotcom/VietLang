@@ -551,6 +551,80 @@ Ghi chú:
 - `đặt` lại cùng tên với kiểu khác (hoặc không kiểu) thì biến đó không được kiểm tra khi gán nữa.
 - Chưa kiểm tra: thêm phần tử bằng hàm (`thêm(ds, x)`, `ds.thêm(x)`), và lệnh gõ ở REPL dùng biến khai báo ở dòng REPL trước. Kiểu `[T]` được kiểm tra trên toàn bộ danh sách mỗi khi truyền tham số / trả về / gán, nên danh sách rất lớn sẽ chậm hơn một chút.
 
+### 13.10 Kiểu liệt kê, khớp mẫu, Kết_quả, hằng (mới, giai đoạn 2)
+
+Giống `enum`, `match`, `Result`, `?` và `let` (bất biến) của Rust. Tất cả là tùy chọn: mã cũ dùng `hằng`, `khớp`, `kiểu_liệt_kê` làm tên biến / tên hàm vẫn chạy như trước, vì các từ này chỉ là từ khóa ở đầu câu lệnh và đúng dạng bên dưới.
+
+**Hằng** (không gán lại được):
+```
+hằng PI = 3.14
+hằng TÊN: chuỗi = "VietLang"
+PI = 3          # lỗi trước khi chạy: 'PI' là hằng
+```
+
+**Kiểu liệt kê** có dữ liệu kèm theo và phương thức:
+```
+kiểu_liệt_kê Hình
+    Tròn(bán_kính: số)
+    Chữ_nhật(rộng: số, cao: số)
+    Trống
+
+    hàm diện_tích(): số
+        khớp này
+            trường_hợp Tròn(r) thì trả về 3.14 * r * r
+            trường_hợp Chữ_nhật(a, b) thì trả về a * b
+            trường_hợp Trống thì trả về 0
+        hết
+    hết
+hết
+
+đặt h = Hình.Tròn(2)
+in(h)                 # Tròn(2)
+in(h.bán_kính)        # 2
+in(h.diện_tích())     # 12.56
+in(h == Hình.Tròn(2)) # đúng
+hàm vẽ(x: Hình) ... hết   # tên kiểu liệt kê dùng làm kiểu
+```
+
+**khớp** (như `match`): thử từng `trường_hợp` theo thứ tự, chạy trường hợp đầu tiên hợp.
+```
+khớp giá_trị
+    trường_hợp 0 thì in("không")
+    trường_hợp 1 đến 9 thì in("một chữ số")       # khoảng (tính cả hai đầu)
+    trường_hợp "a", "b" thì in("chữ a hoặc b")      # nhiều mẫu
+    trường_hợp Hình.Tròn(r) nếu r > 10 thì in("tròn to")   # tách dữ liệu + điều kiện
+    trường_hợp Hình.Tròn(_) thì in("tròn")          # _ : bỏ qua
+    trường_hợp x thì in("khác:", x)                 # tên mới: nhận mọi giá trị
+hết
+```
+Có thể dùng `khác` thay cho trường hợp cuối. Với kiểu liệt kê (kể cả `Kết_quả`), bộ kiểm tra **báo lỗi trước khi chạy** nếu `khớp` chưa xét hết các trường hợp và không có `_` / `khác` (giống Rust). Không hợp trường hợp nào lúc chạy thì báo lỗi.
+
+**Kết_quả** (như `Result`): `thành_công(giá_trị)` hoặc `thất_bại(lỗi)`. Kiểu: `Kết_quả`, `Kết_quả[số, chuỗi]`.
+```
+hàm chia(a: số, b: số): Kết_quả[số, chuỗi]
+    nếu b == 0 thì
+        trả về thất_bại("chia cho 0")
+    hết
+    trả về thành_công(a / b)
+hết
+
+hàm tính(a, b, c): Kết_quả
+    đặt x = chia(a, b)?        # thất_bại thì hàm tính trả ngay thất_bại đó
+    đặt y = chia(x, c)?
+    trả về thành_công(x + y)
+hết
+
+khớp tính(10, 2, 5)
+    trường_hợp thành_công(v) thì in("được", v)
+    trường_hợp thất_bại(e) thì in("lỗi:", e)
+hết
+```
+- Dấu `?` sau một biểu thức (chỉ dùng trong hàm): `thành_công(v)` thì lấy `v`; `thất_bại(...)` hoặc `rỗng` thì hàm trả ngay giá trị đó; giá trị khác giữ nguyên.
+- Dấu `??`: `a ?? b` lấy `b` khi `a` là `rỗng` hoặc `thất_bại`; `thành_công(v) ?? b` là `v`. `b` chỉ được tính khi cần.
+- Hàm có sẵn: `là_thành_công(k)`, `là_thất_bại(k)`, `lấy_giá_trị(k)` (thất_bại thì báo lỗi), `giá_trị_hoặc(k, mặc_định)`, `lấy_lỗi(k)`, `thử_gọi(hàm, ...)` (gọi hàm, lỗi thì trả `thất_bại(thông báo)` thay vì dừng chương trình). Dùng được kiểu phương thức: `k.lấy_giá_trị()`.
+
+**Báo lỗi trước khi chạy** (cùng với lỗi kiểu ở 13.9, xem hết bằng `--kiem-tra`): gán lại hoặc khai báo lại hằng, dùng hằng làm biến lặp, trường hợp không có trong kiểu liệt kê (`Hình.Tím`), sai số dữ liệu (`Hình.Tròn(1, 2)`), `khớp` chưa xét hết, `?` trong hàm khai báo kiểu trả về không nhận `Kết_quả`.
+
 ## 14. Những thứ VietLang **chưa** có
 
 Khối lệnh không dùng `{}`. `++` / `--` chỉ dùng làm câu lệnh riêng, không dùng bên trong biểu thức (`a = b++` là lỗi).

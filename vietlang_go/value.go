@@ -130,6 +130,10 @@ func hashKey(v Value) (interface{}, bool) {
 		return bigKey(x.String()), true
 	case *List, *Dict:
 		return nil, false
+	case *EnumVal:
+		if x.v.unit == nil {
+			return nil, false
+		}
 	}
 	return v, true
 }
@@ -227,6 +231,7 @@ type Env struct {
 	syms   []Sym
 	vals   []Value
 	ext    *envExt
+	consts map[Sym]*Let // tên khai báo bằng 'hằng' (nil = không có)
 	inlS   [envInline]Sym
 	inlV   [envInline]Value
 }
@@ -638,6 +643,9 @@ func equalsS(a, b Value, seen []cmpPair) bool {
 			}
 		}
 		return true
+	case *EnumVal:
+		y, ok := b.(*EnumVal)
+		return ok && enumEquals(x, y, seen)
 	}
 	return a == b
 }

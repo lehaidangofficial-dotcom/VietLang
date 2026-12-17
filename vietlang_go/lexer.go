@@ -105,7 +105,7 @@ func intern(s string) string {
 }
 
 var ops2 = map[string]bool{"==": true, "!=": true, "<=": true, ">=": true, "**": true, "//": true,
-	"+=": true, "-=": true, "*=": true, "/=": true, "%=": true}
+	"+=": true, "-=": true, "*=": true, "/=": true, "%=": true, "??": true}
 
 const ops1 = "+-*/%<>=()[]{},:;.|?"
 

@@ -104,11 +104,11 @@
       "patterns": [
         {
           "name": "keyword.control.vietlang",
-          "match": "(?<![\\p{L}\\p{N}_])(?:truong_hop|trường_hợp|trong|thoát|thoat|khác|chọn|chon|bước|tiep|tiếp|khac|buoc|làm|mỗi|trả|thử|tra|nap|đến|bắt|lam|bat|thì|nếu|nạp|lặp|thi|het|neu|hết|den|lap|thu|moi|khi|từ|về|là|tu|la|ve)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{N}_])(?:truong_hop|trường_hợp|khớp|khop|trong|thoát|thoat|khác|chọn|chon|bước|tiep|tiếp|khac|buoc|làm|mỗi|trả|thử|tra|nap|đến|bắt|lam|bat|thì|nếu|nạp|lặp|thi|het|neu|hết|den|lap|thu|moi|khi|từ|về|là|tu|la|ve)(?![\\p{L}\\p{N}_])"
         },
         {
           "name": "storage.type.vietlang",
-          "match": "(?<![\\p{L}\\p{N}_])(?:kế_thừa|ke_thua|ham|hàm|lop|dat|lớp|đặt)(?![\\p{L}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{N}_])(?:kiểu_liệt_kê|kieu_liet_ke|kế_thừa|ke_thua|hằng|hang|ham|hàm|lop|dat|lớp|đặt)(?![\\p{L}\\p{N}_])"
         },
         {
           "name": "constant.language.vietlang",
@@ -117,6 +117,10 @@
         {
           "name": "keyword.operator.word.vietlang",
           "match": "(?<![\\p{L}\\p{N}_])(?:không|khong|hoac|hoặc|và|va)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "support.class.vietlang",
+          "match": "(?<![\\p{L}\\p{N}_])(?:thành_công|thanh_cong|thất_bại|that_bai|Kết_quả|Ket_qua)(?![\\p{L}\\p{N}_])"
         },
         {
           "name": "variable.language.vietlang",

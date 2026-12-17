@@ -1,0 +1,62 @@
+# Giai đoạn 2: hằng, kiểu_liệt_kê, khớp, Kết_quả, dấu ? và ??
+hằng PI = 3.14
+in(PI)
+kiểu_liệt_kê Hình
+    Tròn(bán_kính: số)
+    Vuông(cạnh: số)
+    Trống
+
+    hàm diện_tích(): số
+        khớp này
+            trường_hợp Tròn(r) thì trả về PI * r * r
+            trường_hợp Vuông(c) thì trả về c * c
+            trường_hợp Trống thì trả về 0
+        hết
+    hết
+hết
+đặt ds = [Hình.Tròn(2), Hình.Vuông(3), Hình.Trống]
+lặp mỗi h trong ds làm
+    in(h, h.diện_tích())
+hết
+in(Hình.Tròn(2) == Hình.Tròn(2), Hình.Trống == Hình.Trống, Hình.Tròn(1) == Hình.Vuông(1))
+in(Hình.Tròn(5).bán_kính)
+
+hàm chia(a: số, b: số): Kết_quả[số, chuỗi]
+    nếu b == 0 thì
+        trả về thất_bại("chia cho 0")
+    hết
+    trả về thành_công(a / b)
+hết
+
+hàm tính(a, b, c): Kết_quả
+    đặt x = chia(a, b)?
+    đặt y = chia(x, c)?
+    trả về thành_công(x + y)
+hết
+in(tính(10, 2, 5))
+in(tính(10, 0, 5))
+in(tính(10, 2, 0))
+khớp tính(8, 2, 2)
+    trường_hợp thành_công(v) nếu v > 100 thì in("lớn", v)
+    trường_hợp thành_công(v) thì in("được", v)
+    trường_hợp thất_bại(e) thì in("lỗi:", e)
+hết
+in(chia(1, 0) ?? -1, chia(6, 3) ?? -1, rỗng ?? "mặc định", 5 ?? 6)
+in(chia(6,3).lấy_giá_trị(), là_thành_công(chia(1,0)), lấy_lỗi(chia(1,0)))
+in(thử_gọi(hàm() trả về 1 / 0 hết))
+khớp 7
+    trường_hợp 1 đến 5 thì in("nhỏ")
+    trường_hợp 6, 7, 8 thì in("vừa")
+    trường_hợp _ thì in("lớn")
+hết
+khớp "xin chào"
+    trường_hợp "chào" thì in("a")
+    trường_hợp s thì in("nhận", s)
+hết
+# tên cũ vẫn dùng được
+đặt khớp = 5
+đặt hằng = 2
+hằng = 3
+in(khớp + hằng)
+hàm hang(x) trả về x * 2 hết
+in(hang(4))

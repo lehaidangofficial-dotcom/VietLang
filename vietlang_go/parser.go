@@ -93,6 +93,7 @@ type Let struct {
 	val  Expr
 	sym  Sym
 	kieu *Kieu // kiểu khai báo (nil = không khai báo)
+	hang bool  // khai báo bằng 'hằng': không gán lại được
 }
 type Assign struct {
 	line     int
@@ -185,6 +186,10 @@ type Parser struct {
 	p     int
 	depth int // >0: đang trong ( [ { nên bỏ qua xuống dòng
 	nest  int // độ lồng nhau hiện tại của biểu thức / câu lệnh
+	// mới 1.5: đang ở trong thân hàm (cho dấu ?), và thân hàm vừa đọc có dùng dấu ? không
+	fnDepth   int
+	propCount int
+	lastProp  bool
 }
 
 // maxNest giới hạn độ lồng nhau khi phân tích cú pháp. Mã lồng quá sâu (ví dụ
@@ -405,6 +410,9 @@ func (ps *Parser) statement() Stmt {
 	if s := ps.guiStatement(); s != nil {
 		return s
 	}
+	if s := ps.cauLenhMoi(); s != nil {
+		return s
+	}
 	tok := ps.peek()
 	line := tok.line
 	if tok.kind == tKw {
@@ -423,7 +431,7 @@ func (ps *Parser) statement() Stmt {
 				ps.skipNl()
 				val = ps.expr()
 			}
-			return &Let{line, name, val, symOf(name), k}
+			return &Let{line, name, val, symOf(name), k, false}
 		case "nếu":
 			ps.next()
 			return ps.ifTail(line)
@@ -443,7 +451,7 @@ func (ps *Parser) statement() Stmt {
 				params, ptypes := ps.params()
 				ret := ps.kieuTraVe()
 				body := ps.funcBody()
-				return &FuncDef{line, name, params, body, symOf(name), ganKieuHam(newFnInfo(params, body), ptypes, ret)}
+				return &FuncDef{line, name, params, body, symOf(name), ps.fnInfo(params, body, ptypes, ret)}
 			}
 		case "trả":
 			ps.next()
@@ -484,7 +492,7 @@ func (ps *Parser) statement() Stmt {
 					params, ptypes := ps.params()
 					ret := ps.kieuTraVe()
 					mbody := ps.funcBody()
-					methods = append(methods, MethodDef{mname, params, mbody, ganKieuHam(newFnInfo(params, mbody), ptypes, ret)})
+					methods = append(methods, MethodDef{mname, params, mbody, ps.fnInfo(params, mbody, ptypes, ret)})
 				} else if ps.isKw("đặt") {
 					// thuộc tính có giá trị ban đầu: mỗi đối tượng mới nhận một bản riêng
 					fline := ps.next().line
@@ -646,9 +654,20 @@ func (ps *Parser) params() ([]string, []*Kieu) {
 }
 
 func (ps *Parser) funcBody() []Stmt {
+	before := ps.propCount
+	ps.fnDepth++
 	body := ps.block(false)
+	ps.fnDepth--
 	ps.expectKw("hết", " để đóng hàm")
+	ps.lastProp = ps.propCount != before
 	return body
+}
+
+// fnInfo: thông tin của hàm vừa đọc xong thân (gọi ngay sau funcBody).
+func (ps *Parser) fnInfo(params []string, body []Stmt, ptypes []*Kieu, ret *Kieu) *FnInfo {
+	info := ganKieuHam(newFnInfo(params, body), ptypes, ret)
+	info.hasProp = ps.lastProp
+	return info
 }
 
 // ---- biểu thức (độ ưu tiên từ thấp đến cao) ----
@@ -656,6 +675,13 @@ func (ps *Parser) expr() Expr {
 	ps.enter()
 	defer ps.leave()
 	e := ps.or()
+	// a ?? b : dùng b khi a rỗng (hoặc là thất_bại)
+	if ps.isOp("??") {
+		line := ps.next().line
+		ps.skipNl()
+		e = &Coalesce{line, e, ps.expr()}
+		return e
+	}
 	// Biểu thức điều kiện: a nếu điều_kiện khác b
 	if ps.isKw("nếu") {
 		line := ps.next().line
@@ -811,6 +837,13 @@ func (ps *Parser) postfix() Expr {
 			line := ps.next().line
 			name := ps.expectId("sau dấu '.'")
 			e = &Dot{line, e, name, symOf(name)}
+		} else if ps.isOp("?") {
+			t := ps.next()
+			if ps.fnDepth == 0 {
+				ps.fail("Dấu ? (chuyển lỗi lên hàm gọi) chỉ dùng được bên trong hàm", t)
+			}
+			ps.propCount++
+			e = &Propagate{t.line, e}
 		} else {
 			return e
 		}
@@ -846,7 +879,7 @@ func (ps *Parser) primary() Expr {
 			params, ptypes := ps.params()
 			ret := ps.kieuTraVe()
 			body := ps.funcBody()
-			return &Lambda{line, params, body, ganKieuHam(newFnInfo(params, body), ptypes, ret)}
+			return &Lambda{line, params, body, ps.fnInfo(params, body, ptypes, ret)}
 		}
 	case tOp:
 		switch tok.s {
