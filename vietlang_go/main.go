@@ -23,17 +23,25 @@ const author = "Lê Hải Đăng"
 var stdout = bufio.NewWriterSize(os.Stdout, 64*1024)
 var stdoutTTY bool
 
+var stdoutMu sync.Mutex // luồng riêng (giai đoạn 6) in song song thật
+
 func writeOut(s string) {
+	stdoutMu.Lock()
 	stdout.WriteString(s)
 	if stdoutTTY {
 		stdout.Flush()
 	}
+	stdoutMu.Unlock()
 }
 
-func flushOut() { stdout.Flush() }
+func flushOut() {
+	stdoutMu.Lock()
+	stdout.Flush()
+	stdoutMu.Unlock()
+}
 func flushIfTTY() {
 	if stdoutTTY {
-		stdout.Flush()
+		flushOut()
 	}
 }
 
@@ -89,6 +97,7 @@ func setupSignals(it *Interp) {
 					os.Exit(130)
 				}
 				atomic.StoreInt32(&it.stop, 1)
+				dungMoiTheGioi()
 			} else {
 				select {
 				case intrCh <- struct{}{}:

@@ -210,6 +210,7 @@ type Iface struct {
 	parents  []*Iface
 	sigs     []IfaceSig
 	defaults map[string]*Func
+	tg       *theGioi // thế giới tạo ra giao diện; nil = chương trình chính
 }
 
 func (g *Iface) extType() string          { return "giao_diện" }
@@ -262,7 +263,7 @@ func thuocGiaoDien(v Value, g *Iface) bool {
 }
 
 func (it *Interp) execIface(s *IfaceDef, env *Env) {
-	g := &Iface{name: s.name, sigs: s.sigs, defaults: map[string]*Func{}}
+	g := &Iface{name: s.name, sigs: s.sigs, defaults: map[string]*Func{}, tg: it.tg}
 	for _, pe := range s.parents {
 		pv := it.eval(pe, env)
 		p, ok := pv.(*Iface)
@@ -272,7 +273,7 @@ func (it *Interp) execIface(s *IfaceDef, env *Env) {
 		g.parents = append(g.parents, p)
 	}
 	for _, m := range s.defaults {
-		g.defaults[canon(m.name)] = &Func{name: m.name, params: m.params, body: m.body, env: env, mod: it.curMod, info: m.info}
+		g.defaults[canon(m.name)] = &Func{name: m.name, params: m.params, body: m.body, env: env, mod: it.curMod, info: m.info, tg: it.tg}
 	}
 	env.setLocal(s.sym, g)
 }

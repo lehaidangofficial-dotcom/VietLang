@@ -39,7 +39,9 @@ type Interp struct {
 	envPool       []*Env            // Env của hàm đã gọi xong, tái sử dụng để đỡ cấp phát
 	astack        []Value           // ngăn xếp đối số cho hàm có sẵn (không giữ lại sau khi gọi xong)
 	asp           int
-	ticks         int // đếm bước để nhường lượt cho luồng khác
+	ticks         int      // đếm bước để nhường lượt cho luồng khác
+	tg            *theGioi // thế giới của bộ thông dịch này; nil = chương trình chính
+	hopSo                  // lô số đóng hộp sẵn (riêng từng bộ thông dịch)
 }
 
 func newInterp() *Interp {
@@ -129,7 +131,7 @@ func (it *Interp) execBlock(stmts []Stmt, env *Env) int {
 }
 
 func (it *Interp) checkStop(line int) {
-	if atomic.LoadInt32(&threadsOn) != 0 {
+	if it.nhieuLuong() {
 		it.tick()
 	}
 	if atomic.LoadInt32(&it.stop) != 0 {
@@ -138,7 +140,7 @@ func (it *Interp) checkStop(line int) {
 }
 
 func (it *Interp) execStmt(st Stmt, env *Env) int {
-	if debugOn {
+	if debugOn && it.tg == nil {
 		it.debugHook(st, env)
 	}
 	switch s := st.(type) {
@@ -183,7 +185,7 @@ func (it *Interp) execStmt(st Stmt, env *Env) int {
 	case *ForEach:
 		return it.execForEach(s, env)
 	case *FuncDef:
-		env.setLocal(s.sym, &Func{name: s.name, params: s.params, body: s.body, env: env, mod: it.curMod, info: s.info})
+		env.setLocal(s.sym, &Func{name: s.name, params: s.params, body: s.body, env: env, mod: it.curMod, info: s.info, tg: it.tg})
 	case *Return:
 		var v Value
 		if s.e != nil {
@@ -299,7 +301,7 @@ func (it *Interp) execFor(s *For, env *Env) int {
 			if si, ok := st.(int64); ok && abs64(ai) < 1<<60 && abs64(bi) < 1<<60 && abs64(si) < 1<<60 {
 				for i := ai; (si > 0 && i <= bi) || (si < 0 && i >= bi); i += si {
 					it.checkStop(s.line)
-					env.setLocal(s.vs, boxInt(i))
+					env.setLocal(s.vs, it.boxInt(i))
 					c := it.execBlock(s.body, env)
 					if c == ctlBreak {
 						break
@@ -390,7 +392,7 @@ func (it *Interp) execClass(s *ClassDef, env *Env) {
 	}
 	ms := map[string]*Func{}
 	for _, m := range s.methods {
-		ms[canon(m.name)] = &Func{name: m.name, params: m.params, body: m.body, env: env, mod: it.curMod, info: m.info}
+		ms[canon(m.name)] = &Func{name: m.name, params: m.params, body: m.body, env: env, mod: it.curMod, info: m.info, tg: it.tg}
 	}
 	var fs []classField
 	var ft map[string]*Kieu
@@ -409,7 +411,7 @@ func (it *Interp) execClass(s *ClassDef, env *Env) {
 			ft[f.name] = f.kieu
 		}
 	}
-	cls := &Class{name: s.name, parent: parent, methods: ms, it: it, fields: fs, ftypes: ft}
+	cls := &Class{name: s.name, parent: parent, methods: ms, it: it, fields: fs, ftypes: ft, tg: it.tg}
 	if len(s.ifaces) > 0 {
 		cls.ifaces = it.thucHienGiaoDien("Lớp", s.name, s.ifaces, env, s.line,
 			func(n string) *Func { f, _ := cls.find(n); return f },
@@ -635,7 +637,7 @@ func (it *Interp) eval(e Expr, env *Env) Value {
 		}
 		return d
 	case *Lambda:
-		return &Func{name: "(vô danh)", params: n.params, body: n.body, env: env, mod: it.curMod, info: n.info}
+		return &Func{name: "(vô danh)", params: n.params, body: n.body, env: env, mod: it.curMod, info: n.info, tg: it.tg}
 	default:
 		if v, ok := it.evalExt(e, env); ok {
 			return v
@@ -675,27 +677,27 @@ func (it *Interp) binop(op int, a, b Value, line int) Value {
 			switch op {
 			case opAdd:
 				if c := x + y; (x^c)&(y^c) >= 0 {
-					return boxInt(c)
+					return it.boxInt(c)
 				}
 			case opSub:
 				if c := x - y; (x^y)&(x^c) >= 0 {
-					return boxInt(c)
+					return it.boxInt(c)
 				}
 			case opMul:
 				if x > -(1<<31) && x < 1<<31 && y > -(1<<31) && y < 1<<31 {
-					return boxInt(x * y)
+					return it.boxInt(x * y)
 				}
 			case opMod:
 				if y > 0 && x >= 0 {
-					return boxInt(x % y)
+					return it.boxInt(x % y)
 				}
 			case opFloorDiv:
 				if y > 0 && x >= 0 {
-					return boxInt(x / y)
+					return it.boxInt(x / y)
 				}
 			case opDiv:
 				if y > 0 && x%y == 0 {
-					return boxInt(x / y)
+					return it.boxInt(x / y)
 				}
 			case opEq:
 				return x == y
@@ -715,14 +717,14 @@ func (it *Interp) binop(op int, a, b Value, line int) Value {
 		if y, ok := b.(float64); ok {
 			switch op {
 			case opAdd:
-				return boxFloat(x + y)
+				return it.boxFloat(x + y)
 			case opSub:
-				return boxFloat(x - y)
+				return it.boxFloat(x - y)
 			case opMul:
-				return boxFloat(x * y)
+				return it.boxFloat(x * y)
 			case opDiv:
 				if y != 0 {
-					return boxFloat(x / y)
+					return it.boxFloat(x / y)
 				}
 			case opLt:
 				return x < y
@@ -1282,7 +1284,7 @@ func (it *Interp) callFunc(f *Func, args []Value, line int, bm *Bound) Value {
 		}
 		it.fail(line, "%s '%s' cần %d tham số nhưng được truyền %d", kind, f.name, len(f.params), len(args))
 	}
-	env := it.acquireEnv(f.env, len(f.params)+3)
+	env := it.acquireEnv(it.envHam(f), len(f.params)+3)
 	if bm != nil {
 		env.setLocal(symThis, bm.obj)
 		env.setLocal(symThis2, bm.obj)
@@ -1331,7 +1333,7 @@ func (it *Interp) callBuiltin(fn *Builtin, n *Call, env *Env) Value {
 // callDirect: gọi hàm thường, tính đối số thẳng vào Env mới (không tạo mảng trung gian).
 // Số đối số đã được kiểm tra khớp số tham số.
 func (it *Interp) callDirect(f *Func, n *Call, caller *Env) Value {
-	env := it.acquireEnv(f.env, len(n.args))
+	env := it.acquireEnv(it.envHam(f), len(n.args))
 	for _, a := range n.args {
 		env.vals = append(env.vals, it.eval(a, caller))
 	}
@@ -1354,7 +1356,7 @@ func (it *Interp) runFunc(f *Func, env *Env, line int) Value {
 }
 
 func (it *Interp) runFuncBody(f *Func, env *Env, line int) Value {
-	if atomic.LoadInt32(&threadsOn) != 0 {
+	if it.nhieuLuong() {
 		it.tick()
 	}
 	if atomic.LoadInt32(&it.stop) != 0 {
@@ -1449,7 +1451,11 @@ func (it *Interp) initFields(cls *Class, obj *Object) {
 		if f.def.val != nil {
 			saved := it.curMod
 			it.curMod = f.mod
-			v = it.eval(f.def.val, f.env)
+			fenv := f.env
+			if cls.tg != it.tg {
+				fenv = it.dichEnv(fenv, cls.name)
+			}
+			v = it.eval(f.def.val, fenv)
 			if f.def.kieu != nil && !khop(v, f.def.kieu) {
 				it.fail(f.def.line, "Thuộc tính '%s' của lớp '%s' khai báo kiểu %s nhưng nhận %s", f.def.name, cls.name, f.def.kieu, it.moTa(v))
 			}

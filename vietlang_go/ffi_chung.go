@@ -22,6 +22,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"unicode/utf16"
 	"unsafe"
@@ -643,29 +644,41 @@ func (it *Interp) ghiGiaTri(p unsafe.Pointer, ct *ctype, v Value, keep *[]interf
 // ---------------------------------------------------------------- Hàm C có kiểu
 type ffiLoiGoiLai struct{ r interface{} }
 
+// Trạng thái FFI của chương trình chính (mỗi luồng riêng có bộ của mình trong theGioi).
 var ffiDangGoi int32         // số lời gọi C đang chạy
 var ffiLoiCho []ffiLoiGoiLai // lỗi xảy ra trong hàm gọi lại, báo lại khi lời gọi C trả về (giữ khóa gil)
+
+// ffiTT: trạng thái FFI của thế giới chứa it (chỉ dùng khi giữ khóa của thế giới đó,
+// trừ dangGoi đọc/ghi bằng atomic).
+func (it *Interp) ffiTT() (dangGoi *int32, loiCho *[]ffiLoiGoiLai, ranh *[]*Interp) {
+	if t := it.tg; t != nil {
+		return &t.ffiDangGoi, &t.ffiLoiCho, &t.goiLaiRanh
+	}
+	return &ffiDangGoi, &ffiLoiCho, &goiLaiRanh
+}
 
 // goiC: chạy f (lời gọi C) khi đã nhả khóa toàn cục để hàm gọi lại chạy được, rồi
 // báo lại lỗi (nếu có) xảy ra trong hàm gọi lại.
 func (it *Interp) goiC(f func()) {
-	atomic.AddInt32(&ffiDangGoi, 1)
+	dangGoi, loiCho, _ := it.ffiTT()
+	k := it.khoa()
+	atomic.AddInt32(dangGoi, 1)
 	var loiGo interface{}
 	func() {
-		gil.Unlock()
+		k.Unlock()
 		defer func() {
 			loiGo = recover()
-			gil.Lock()
-			atomic.AddInt32(&ffiDangGoi, -1)
+			k.Lock()
+			atomic.AddInt32(dangGoi, -1)
 		}()
 		f()
 	}()
 	if loiGo != nil {
 		it.bfail("Lỗi khi gọi hàm C: %v", loiGo)
 	}
-	if len(ffiLoiCho) > 0 {
-		e := ffiLoiCho[0]
-		ffiLoiCho = nil
+	if len(*loiCho) > 0 {
+		e := (*loiCho)[0]
+		*loiCho = nil
 		panic(e.r)
 	}
 }
@@ -780,6 +793,7 @@ func (c *CCallback) extType() string          { return "hàm_gọi_lại" }
 func (c *CCallback) extStr(it *Interp) string { return "<hàm_gọi_lại " + c.ten + ">" }
 
 var goiLaiDaTao = map[string]*CCallback{}
+var goiLaiMu sync.Mutex  // bảo vệ goiLaiDaTao (các luồng riêng tạo hàm gọi lại song song)
 var goiLaiRanh []*Interp // bộ thông dịch con dùng lại cho hàm gọi lại (chỉ dùng khi giữ gil)
 
 func (it *Interp) goiLai(f Value, ptypes []*ctype, rtype *ctype) *CCallback {
@@ -791,12 +805,15 @@ func (it *Interp) goiLai(f Value, ptypes []*ctype, rtype *ctype) *CCallback {
 	win := runtime.GOOS == "windows"
 	ky := ""
 	if fn, ok := f.(*Func); ok {
-		ky = fmt.Sprintf("%p", fn)
+		ky = fmt.Sprintf("%p@%p", fn, it.tg)
 		for _, ct := range ptypes {
 			ky += "|" + ct.ten
 		}
 		ky += ">" + rtype.ten
-		if c, ok := goiLaiDaTao[ky]; ok {
+		goiLaiMu.Lock()
+		c, ok := goiLaiDaTao[ky]
+		goiLaiMu.Unlock()
+		if ok {
 			return c
 		}
 	}
@@ -835,12 +852,14 @@ func (it *Interp) goiLai(f Value, ptypes []*ctype, rtype *ctype) *CCallback {
 	}
 	ft := reflect.FuncOf(in, out, false)
 	line := it.callLine
+	k := it.khoa()
+	dangGoi, loiCho, ranh := it.ffiTT()
 	impl := reflect.MakeFunc(ft, func(args []reflect.Value) (ret []reflect.Value) {
-		gil.Lock()
-		defer gil.Unlock()
+		k.Lock()
+		defer k.Unlock()
 		var child *Interp
-		if n := len(goiLaiRanh); n > 0 {
-			child, goiLaiRanh = goiLaiRanh[n-1], goiLaiRanh[:n-1]
+		if n := len(*ranh); n > 0 {
+			child, *ranh = (*ranh)[n-1], (*ranh)[:n-1]
 		} else {
 			child = it.newChild()
 		}
@@ -850,13 +869,13 @@ func (it *Interp) goiLai(f Value, ptypes []*ctype, rtype *ctype) *CCallback {
 		}
 		defer func() {
 			if r := recover(); r != nil {
-				if atomic.LoadInt32(&ffiDangGoi) > 0 {
-					ffiLoiCho = append(ffiLoiCho, ffiLoiGoiLai{r})
+				if atomic.LoadInt32(dangGoi) > 0 {
+					*loiCho = append(*loiCho, ffiLoiGoiLai{r})
 				} else {
 					flushOut()
 					switch x := r.(type) {
 					case exitSignal:
-						gil.Unlock()
+						k.Unlock()
 						osExit(x.code)
 					case *VietError:
 						fmt.Fprintln(os.Stderr, "Lỗi trong hàm gọi lại:", x.Error())
@@ -866,11 +885,11 @@ func (it *Interp) goiLai(f Value, ptypes []*ctype, rtype *ctype) *CCallback {
 				}
 				return
 			}
-			goiLaiRanh = append(goiLaiRanh, child)
+			*ranh = append(*ranh, child)
 		}()
-		if len(ffiLoiCho) > 0 && atomic.LoadInt32(&ffiDangGoi) > 0 {
+		if len(*loiCho) > 0 && atomic.LoadInt32(dangGoi) > 0 {
 			// đã có lỗi trong lời gọi C này: không chạy tiếp hàm VietLang nữa
-			goiLaiRanh = append(goiLaiRanh, child)
+			*ranh = append(*ranh, child)
 			return ret
 		}
 		vals := make([]Value, len(args))
@@ -921,7 +940,9 @@ func (it *Interp) goiLai(f Value, ptypes []*ctype, rtype *ctype) *CCallback {
 	}()
 	c := &CCallback{addr: addr, ten: it.toStr(f)}
 	if ky != "" {
+		goiLaiMu.Lock()
 		goiLaiDaTao[ky] = c
+		goiLaiMu.Unlock()
 	}
 	return c
 }

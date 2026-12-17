@@ -1,0 +1,43 @@
+# Giai đoạn 6: luồng riêng chạy song song thật
+hàm bình_phương(x)
+    trả về x * x
+hết
+in(song_song([1, 2, 3, 4, 5], bình_phương))
+in(song_song(bình_phương, [6, 7], 2))
+
+# mỗi luồng riêng làm việc trên bản sao: dữ liệu ngoài không đổi
+đặt ds = [1, 2]
+đặt t = luồng_riêng(hàm(l)
+    l.thêm(3)
+    trả về l
+hết, ds)
+in(chờ(t), ds)
+
+# muốn các luồng cùng sửa một chỗ thì dùng số_chung / dữ_liệu_chung / kênh
+đặt đếm = số_chung()
+đặt dl = dữ_liệu_chung([])
+song_song(dải(1, 21), hàm(x)
+    đếm.cộng(x)
+    dl.sửa(hàm(d)
+        d.thêm(x)
+        trả về d
+    hết)
+hết, 4)
+in(đếm.giá_trị(), độ_dài(dl.đọc()))
+
+đặt k = kênh(5)
+lặp i từ 1 đến 3 làm
+    luồng_riêng(hàm(n) gửi(k, n * 100) hết, i)
+hết
+đặt tổng = 0
+lặp i từ 1 đến 3 làm
+    tổng = tổng + nhận(k)
+hết
+in(tổng)
+
+# lỗi trong luồng riêng báo lại ở chỗ gọi
+thử
+    song_song([1, 2, 3], hàm(x) trả về 10 / (x - 3) hết)
+bắt e
+    in("bắt được:", e)
+hết

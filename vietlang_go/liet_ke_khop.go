@@ -361,6 +361,7 @@ type EnumType struct {
 	byName   map[string]*EnumVariant // tên có dấu và không dấu
 	methods  map[string]*Func
 	ifaces   []*Iface
+	tg       *theGioi // thế giới tạo ra kiểu; nil = chương trình chính
 }
 
 type EnumVariant struct {
@@ -480,7 +481,7 @@ func (e *EnumVal) extGetAttr(it *Interp, name string, line int) (Value, bool) {
 func (it *Interp) enumMethod(e *EnumVal, m *Func) Value {
 	n := len(m.params)
 	return &Builtin{name: m.name, lo: n, hi: n, fn: func(it *Interp, a []Value) Value {
-		env := it.acquireEnv(m.env, n+3)
+		env := it.acquireEnv(it.envHam(m), n+3)
 		env.setLocal(symThis, e)
 		env.setLocal(symThis2, e)
 		env.setLocal(symSuper, nil)
@@ -668,11 +669,12 @@ func evalGiaiDoan2(it *Interp, e Expr, env *Env) (Value, bool) {
 
 func (it *Interp) execEnum(s *EnumDef, env *Env) {
 	t := newEnumType(s.name)
+	t.tg = it.tg
 	for _, v := range s.variants {
 		t.addVariant(it, v.name, v.fields, v.ftypes)
 	}
 	for _, m := range s.methods {
-		t.methods[canon(m.name)] = &Func{name: m.name, params: m.params, body: m.body, env: env, mod: it.curMod, info: m.info}
+		t.methods[canon(m.name)] = &Func{name: m.name, params: m.params, body: m.body, env: env, mod: it.curMod, info: m.info, tg: it.tg}
 	}
 	if len(s.ifaces) > 0 {
 		t.ifaces = it.thucHienGiaoDien("Kiểu liệt kê", s.name, s.ifaces, env, s.line,

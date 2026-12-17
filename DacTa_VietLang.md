@@ -457,7 +457,7 @@ với_khóa(kh, hàm() đếm += 1 hết)    # hoặc giữ_khóa(kh) ... nhả_
 ```
 
 Khác: `xong_chưa(l)`, `chờ(l, số_giây)`, `kênh_đã_đóng(k)`, `số_lõi_cpu()`.
-Các luồng dùng chung biến toàn cục. Bộ thông dịch có khóa toàn cục giống Python: dữ liệu không bao giờ bị hỏng, các luồng thay phiên nhau chạy; khi một luồng đang chờ (ngủ, kênh, mạng, file, chạy lệnh) thì luồng khác chạy thật song song. Việc tính toán nặng thuần túy không nhanh hơn khi chia luồng.
+Các luồng `luồng(...)` dùng chung biến toàn cục. Chúng có khóa toàn cục giống Python: dữ liệu không bao giờ bị hỏng, các luồng thay phiên nhau chạy; khi một luồng đang chờ (ngủ, kênh, mạng, file, chạy lệnh) thì luồng khác chạy thật song song. Việc tính toán nặng muốn chạy song song thật trên nhiều lõi CPU thì dùng `luồng_riêng` / `song_song` (mục 13.13).
 Chương trình chính kết thúc thì các luồng còn chạy cũng dừng — hãy `chờ` chúng. Nếu chờ một kênh mà không còn luồng nào khác có thể gửi/nhận, VietLang báo lỗi thay vì treo.
 
 ### 13.5 Thư viện chuẩn mở rộng
@@ -774,6 +774,36 @@ vietlang --goi go <tên>            gỡ và xóa khỏi vietlang.json
   "phụ_thuộc": { "toan": { "nguồn": "https://...", "sha256": "..." } } }
 ```
 Thư viện tải về có mã băm khác với file khóa thì dừng, không chạy.
+
+### 13.13 Luồng riêng chạy song song thật (mới, giai đoạn 6)
+
+`luồng_riêng` và `song_song` chạy trên nhiều lõi CPU cùng lúc, không có khóa toàn cục. An toàn theo cách của Rust: mỗi luồng riêng làm việc trên **bản sao** dữ liệu của mình, nên hai luồng không bao giờ cùng sửa một danh sách, từ điển hay đối tượng.
+
+```
+hàm nặng(n)
+    đặt t = 0
+    lặp i từ 1 đến n làm
+        t = t + i % 7
+    hết
+    trả về t
+hết
+in(song_song([2000000, 2000000, 2000000, 2000000], nặng))   # như ánh_xạ, chạy trên mọi lõi
+in(song_song(nặng, [10, 20], 2))                             # viết hàm trước cũng được; 2 = số luồng
+
+đặt t = luồng_riêng(nặng, 5000000)    # giống luồng(...), nhưng chạy song song thật
+in(chờ(t))
+```
+
+- **Chép vào:** hàm, đối số và biến toàn cục được chép sang luồng riêng. Luồng riêng sửa danh sách được truyền vào thì chỉ sửa bản sao: `ds` bên ngoài không đổi.
+- **Chép ra:** kết quả `trả về` và giá trị `gửi` qua kênh được chép lại cho chương trình chính.
+- **Dùng chung được:** `kênh`, `khóa_luồng`, thư viện C, lớp / kiểu liệt kê / giao diện / hàm khai báo ở ngoài, và hai kiểu mới:
+  - `số_chung(giá_trị_đầu?)`: số nguyên nhiều luồng cùng sửa được: `.cộng(n)`, `.giá_trị()`, `.so_sánh_đổi(cũ, mới)`.
+  - `dữ_liệu_chung(giá_trị)`: một giá trị bất kỳ có khóa riêng: `.đọc()`, `.ghi(giá_trị)`, `.sửa(hàm(cũ) ... trả về mới hết)` (cả lần sửa chạy trọn trước khi luồng khác sửa).
+- **Báo lỗi trước khi chạy** (như trình biên dịch Rust): hàm chạy bằng `luồng_riêng` / `song_song` mà gán biến ở ngoài hàm (`tổng = tổng + x`) thì báo lỗi ngay, vì thay đổi đó chỉ nằm trên bản sao và sẽ mất. Hãy trả kết quả về, gửi qua kênh, hoặc dùng `số_chung` / `dữ_liệu_chung`.
+- Hàm, lớp tạo **bên trong** luồng riêng không gửi ra ngoài được (báo lỗi rõ). Thứ không chép được (luồng cũ, cửa sổ, kết nối mạng…) thì luồng riêng thấy một chỗ trống và báo lỗi nếu dùng tới.
+- Lỗi trong luồng riêng được báo lại khi `chờ`; lỗi ở một phần tử của `song_song` dừng các phần tử còn lại và báo phần tử nào. Ctrl+C dừng cả luồng riêng.
+
+Đo trên máy 4 lõi: `song_song` 8 phần việc nặng nhanh hơn chạy lần lượt khoảng 3 đến 4 lần; `luồng(...)` cũ không nhanh hơn vì có khóa toàn cục. `luồng(...)` vẫn giữ nguyên như trước để mã cũ chạy.
 
 ## 14. Những thứ VietLang **chưa** có
 

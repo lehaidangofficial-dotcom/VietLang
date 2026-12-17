@@ -107,7 +107,7 @@ go build -trimpath -ldflags="-s -w" -o vietlang.exe .
 | Số cố định `nguyên32`, `thực32`… và mảng số liền khối | Có |
 | HTTP (máy khách + máy chủ web), TCP socket | Có |
 | Chạy chương trình khác (`chạy_lệnh`) | Có |
-| Luồng, kênh, khóa | Có (có khóa toàn cục giống Python) |
+| Luồng, kênh, khóa | Có. `luồng_riêng` / `song_song` chạy song song thật trên mọi lõi CPU, an toàn dữ liệu như Rust (giai đoạn 6); `luồng` cũ có khóa toàn cục |
 | Gọi thư viện C (FFI): `hàm_c` có kiểu, số thực, `cấu_trúc_c`, hàm gọi lại `gọi_lại` | Có trên Windows (.dll), Linux (.so), macOS (.dylib), không cần trình biên dịch C (giai đoạn 5) |
 | Giao diện cửa sổ: cửa sổ, nút, nhãn, ô nhập, màu, viền, sự kiện bấm | Có, chỉ Windows |
 | Đóng gói thành `.exe` chạy độc lập | Có (app giao diện không hiện cửa sổ đen) |

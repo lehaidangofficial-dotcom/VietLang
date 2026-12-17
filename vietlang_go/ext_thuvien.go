@@ -24,6 +24,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -95,20 +96,26 @@ func headerDict(h http.Header) *Dict {
 
 // ---------------------------------------------------------------- regex
 var reCache = map[string]*regexp.Regexp{}
+var reMu sync.Mutex
 
 func (it *Interp) re(p Value, name string) *regexp.Regexp {
 	s := it.needStr(p, name)
-	if r, ok := reCache[s]; ok {
+	reMu.Lock()
+	r, ok := reCache[s]
+	reMu.Unlock()
+	if ok {
 		return r
 	}
 	r, err := regexp.Compile(s)
 	if err != nil {
 		it.bfail("Biểu thức chính quy sai: %v", err)
 	}
+	reMu.Lock()
 	if len(reCache) > 500 {
 		reCache = map[string]*regexp.Regexp{}
 	}
 	reCache[s] = r
+	reMu.Unlock()
 	return r
 }
 

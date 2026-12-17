@@ -15,7 +15,7 @@ Mục tiêu: VietLang có dần các điểm mạnh của Rust (bắt lỗi trư
 | `trait` và generic | **Có** | `giao_diện`, `thực_hiện`, hàm mặc định, hàm tổng quát `[T: Ràng_buộc]` (giai đoạn 3) |
 | Cargo: kiểm thử tích hợp, định dạng mã, quản lý thư viện | Có | `kiểm_thử`, `--kiem-thu`, `--dinh-dang`, `vietlang.json` (giai đoạn 4) |
 | FFI gọi thư viện C | **Có** | `hàm_c` có kiểu (số thực, chuỗi, struct theo giá trị và con trỏ), hàm gọi lại, Windows / Linux / macOS (giai đoạn 5) |
-| Đa luồng thật, an toàn dữ liệu | Một phần | Có luồng, kênh, khóa nhưng có khóa toàn cục (giống Python). Giai đoạn 6 |
+| Đa luồng thật, an toàn dữ liệu | **Có** | `luồng_riêng`, `song_song` chạy trên mọi lõi CPU; mỗi luồng giữ bản sao dữ liệu, dùng chung qua `kênh`, `số_chung`, `dữ_liệu_chung`; báo lỗi trước khi chạy khi luồng gán biến ngoài (giai đoạn 6) |
 | Dịch ra mã máy, chạy nhanh như C | Chưa | Hiện là bộ thông dịch, tốc độ cỡ Python. Giai đoạn 7 |
 | An toàn bộ nhớ | **Có** | VietLang dùng bộ dọn rác và kiểm tra chỉ số, nên không có lỗi tràn bộ nhớ, con trỏ treo (trừ khi gọi DLL) |
 | Quyền sở hữu và mượn (borrow checker) | Không làm | Lý do bên dưới |
@@ -36,7 +36,7 @@ Chi tiết: mục 13.10 trong `DacTa_VietLang.md`.
 
 **5. Gọi thư viện C đầy đủ (đã làm).** `hàm_c(thư_viện, "tên", [kiểu], kiểu_trả_về)` có tham số và kết quả số thực, chuỗi, cấu trúc (`cấu_trúc_c`, truyền theo giá trị hoặc con trỏ, lồng nhau, có mảng), hàm gọi lại (`gọi_lại`, kể cả khi C gọi từ luồng khác). Chạy trên Windows, Linux, macOS mà không cần trình biên dịch C; kiểm tra tự động trên cả ba hệ điều hành. Chi tiết: mục 13.3 trong `DacTa_VietLang.md`.
 
-**6. Đa luồng thật (khó).** Bỏ khóa toàn cục để các luồng tính toán song song thật. Giữ an toàn theo cách của Rust nhưng đơn giản hơn: giữa các luồng chỉ gửi giá trị qua `kênh` hoặc dùng biến `hằng`; bộ kiểm tra báo lỗi khi hai luồng cùng sửa một biến mà không có khóa.
+**6. Đa luồng thật (đã làm).** `luồng_riêng` và `song_song` chạy song song thật trên mọi lõi CPU, không có khóa toàn cục (máy 4 lõi: nhanh hơn chạy lần lượt 3 đến 4 lần). An toàn theo cách của Rust: mỗi luồng làm việc trên bản sao dữ liệu của mình (như quy tắc `Send`), dùng chung qua `kênh`, `khóa_luồng`, `số_chung` (như `AtomicI64`), `dữ_liệu_chung` (như `Mutex<T>`). Bộ kiểm tra báo lỗi trước khi chạy khi hàm chạy trong luồng riêng gán biến ở ngoài. `luồng(...)` cũ vẫn giữ nguyên. Chi tiết: mục 13.13 trong `DacTa_VietLang.md`.
 
 **7. Dịch ra mã máy (khó nhất, lớn nhất).** Bước 1: chuyển sang máy ảo bytecode (nhanh hơn vài lần). Bước 2: mã có khai báo kiểu đầy đủ được dịch ra mã máy, tạo `.exe` chạy nhanh gần Rust/Go. Giai đoạn 1 là nền móng cho bước này: có kiểu thì mới dịch ra mã máy nhanh được.
 

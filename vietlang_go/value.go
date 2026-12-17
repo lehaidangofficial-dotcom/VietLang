@@ -6,6 +6,8 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"unicode/utf8"
 )
 
@@ -27,6 +29,7 @@ type Func struct {
 	env    *Env
 	mod    *ModInfo
 	info   *FnInfo
+	tg     *theGioi // thế giới (luồng riêng) tạo ra hàm; nil = chương trình chính
 }
 
 type Builtin struct {
@@ -44,6 +47,7 @@ type Class struct {
 	fields  []classField
 	ftypes  map[string]*Kieu // thuộc tính có khai báo kiểu (gồm cả của lớp cha), nil = không có
 	ifaces  []*Iface         // các giao diện lớp này thực hiện (gồm cả giao diện cha)
+	tg      *theGioi         // thế giới tạo ra lớp; nil = chương trình chính
 }
 
 // classField: thuộc tính khai báo trong thân lớp, tính lại cho từng đối tượng mới.
@@ -197,15 +201,39 @@ type Sym = int32
 
 var symIDs = make(map[string]Sym, 512)
 var symNames []string
+var symMu sync.RWMutex // các luồng riêng (giai đoạn 6) chạy song song thật nên bảng tên cần khóa
+var symDem int32       // = len(symNames), đọc không cần khóa
 
 func symOf(s string) Sym {
+	symMu.RLock()
+	id, ok := symIDs[s]
+	symMu.RUnlock()
+	if ok {
+		return id
+	}
+	symMu.Lock()
+	defer symMu.Unlock()
 	if id, ok := symIDs[s]; ok {
 		return id
 	}
-	id := Sym(len(symNames))
+	id = Sym(len(symNames))
 	symIDs[s] = id
 	symNames = append(symNames, s)
+	atomic.StoreInt32(&symDem, int32(len(symNames)))
 	return id
+}
+
+// symCount: số tên đã có số hiệu.
+func symCount() int { return int(atomic.LoadInt32(&symDem)) }
+
+// symName: tên ứng với số hiệu (chuỗi rỗng nếu không có).
+func symName(s Sym) string {
+	symMu.RLock()
+	defer symMu.RUnlock()
+	if int(s) < 0 || int(s) >= len(symNames) {
+		return ""
+	}
+	return symNames[s]
 }
 
 var (
@@ -256,7 +284,7 @@ func newEnv(parent *Env, capHint int) *Env {
 // newDenseEnv: môi trường dùng bảng đặc (gốc, toàn cục, mô đun).
 func newDenseEnv(parent *Env) *Env {
 	e := &Env{parent: parent}
-	d := make([]Value, len(symNames)+64)
+	d := make([]Value, symCount()+64)
 	for i := range d {
 		d[i] = unsetV
 	}
@@ -289,7 +317,7 @@ func (e *Env) setLocal(s Sym, v Value) {
 	if x := e.ext; x != nil {
 		if x.dense != nil {
 			if int(s) >= len(x.dense) {
-				n := len(symNames) + 64
+				n := symCount() + 64
 				if n <= int(s) {
 					n = int(s) + 64
 				}
