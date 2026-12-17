@@ -21,6 +21,7 @@ import (
 // Kieu: một kiểu khai báo, gồm một hoặc nhiều lựa chọn (số | chuỗi).
 type Kieu struct {
 	alts []kieuDon
+	coTV bool // có chứa biến kiểu (T của hàm tổng quát) ở đâu đó bên trong
 }
 
 // kieuDon: một lựa chọn: tên kiểu và các kiểu con (danh_sách[số], từ_điển[chuỗi, số]).
@@ -28,6 +29,7 @@ type kieuDon struct {
 	ten    string
 	con    []*Kieu
 	lopObj bool // chỉ dùng trong kiểm tra tĩnh: đối tượng của lớp có tên 'ten'
+	tv     int  // >0: biến kiểu thứ tv của hàm tổng quát (hàm f[T, U](...)); ten là tên của nó
 }
 
 // Tên kiểu có sẵn. Khóa là tên chuẩn (có dấu); viết không dấu cũng được.
@@ -110,6 +112,16 @@ func (ps *Parser) kieu(ctx string) *Kieu {
 		}
 		break
 	}
+	for _, d := range k.alts {
+		if d.tv > 0 {
+			k.coTV = true
+		}
+		for _, c := range d.con {
+			if c.coTV {
+				k.coTV = true
+			}
+		}
+	}
 	return k
 }
 
@@ -133,6 +145,12 @@ func (ps *Parser) kieuDon(k *Kieu, ctx string) {
 		name = ps.next().s
 	}
 	d := kieuDon{ten: chuanTenKieu(name)}
+	if tv, ngoai := ps.timTV(name); tv > 0 {
+		d.tv, d.ten = tv, name
+	} else if ngoai {
+		// biến kiểu của hàm bao ngoài: trong hàm con không biết nó là gì, nên nhận mọi giá trị
+		d.ten = "bất_kỳ"
+	}
 	if ps.isOp("[") {
 		open := ps.next()
 		ps.depth++
@@ -203,16 +221,23 @@ func ganKieuHam(info *FnInfo, ptypes []*Kieu, ret *Kieu) *FnInfo {
 }
 
 // ---------------------------------------------------------------- Kiểm tra lúc chạy
-func khop(v Value, k *Kieu) bool {
+func khop(v Value, k *Kieu) bool { return khopB(v, k, nil) }
+
+// khopB: như khop, có thêm cách gán biến kiểu của một lần gọi hàm tổng quát (b có thể nil:
+// biến kiểu nhận mọi giá trị).
+func khopB(v Value, k *Kieu, b *tvBind) bool {
 	for i := range k.alts {
-		if khopDon(v, &k.alts[i]) {
+		if khopDon(v, &k.alts[i], b) {
 			return true
 		}
 	}
 	return false
 }
 
-func khopDon(v Value, d *kieuDon) bool {
+func khopDon(v Value, d *kieuDon, b *tvBind) bool {
+	if d.tv > 0 {
+		return b.khopTV(v, d.tv-1)
+	}
 	switch d.ten {
 	case "bất_kỳ":
 		return true
@@ -243,7 +268,7 @@ func khopDon(v Value, d *kieuDon) bool {
 		}
 		if len(d.con) == 1 {
 			for _, x := range l.items {
-				if !khop(x, d.con[0]) {
+				if !khopB(x, d.con[0], b) {
 					return false
 				}
 			}
@@ -256,7 +281,7 @@ func khopDon(v Value, d *kieuDon) bool {
 		}
 		if len(d.con) == 2 {
 			for i := range m.keys {
-				if !khop(m.keys[i], d.con[0]) || !khop(m.vals[i], d.con[1]) {
+				if !khopB(m.keys[i], d.con[0], b) || !khopB(m.vals[i], d.con[1], b) {
 					return false
 				}
 			}
@@ -283,10 +308,10 @@ func khopDon(v Value, d *kieuDon) bool {
 			return false
 		}
 		if e.v == kqThanhCong && len(d.con) >= 1 {
-			return khop(e.vals[0], d.con[0])
+			return khopB(e.vals[0], d.con[0], b)
 		}
 		if e.v == kqThatBai && len(d.con) >= 2 {
-			return khop(e.vals[0], d.con[1])
+			return khopB(e.vals[0], d.con[1], b)
 		}
 		return true
 	}
@@ -294,13 +319,16 @@ func khopDon(v Value, d *kieuDon) bool {
 	if _, ok := v.(extValue); ok && stripDiacritics(loai(v)) == stripDiacritics(d.ten) {
 		return true
 	}
-	// tên lớp (kể cả lớp cha)
+	// tên lớp (kể cả lớp cha), hoặc tên giao diện mà lớp thực hiện
 	if o, ok := v.(*Object); ok {
 		for c := o.cls; c != nil; c = c.parent {
-			if c.name == d.ten {
+			if c.name == d.ten || coGiaoDien(c.ifaces, d.ten) {
 				return true
 			}
 		}
+	}
+	if e, ok := v.(*EnumVal); ok && coGiaoDien(e.v.typ.ifaces, d.ten) {
+		return true
 	}
 	return false
 }
@@ -315,6 +343,8 @@ func (it *Interp) moTa(v Value) string {
 	case *EnumVal:
 		return x.v.typ.name + "." + it.toStr(x)
 	case string, int64, float64, *big.Int, bool:
+		return loai(v) + " " + shortLine(it.toRepr(v))
+	case *List:
 		return loai(v) + " " + shortLine(it.toRepr(v))
 	}
 	return loai(v)

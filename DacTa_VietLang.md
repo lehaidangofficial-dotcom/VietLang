@@ -625,6 +625,64 @@ hết
 
 **Báo lỗi trước khi chạy** (cùng với lỗi kiểu ở 13.9, xem hết bằng `--kiem-tra`): gán lại hoặc khai báo lại hằng, dùng hằng làm biến lặp, trường hợp không có trong kiểu liệt kê (`Hình.Tím`), sai số dữ liệu (`Hình.Tròn(1, 2)`), `khớp` chưa xét hết, `?` trong hàm khai báo kiểu trả về không nhận `Kết_quả`.
 
+### 13.11 Giao diện chung, hàm tổng quát, danh sách có kiểu (mới, giai đoạn 3)
+
+Giống `trait` và generic của Rust. Tất cả là tùy chọn; `giao_diện` và `thực_hiện` vẫn dùng làm tên biến được.
+
+**Giao diện** liệt kê các hàm mà một lớp phải có. Hàm không có thân là hàm bắt buộc; hàm có thân là hàm mặc định (lớp không viết thì dùng hàm này).
+```
+giao_diện Hình_học
+    hàm diện_tích(): số
+    hàm tên(): chuỗi
+    hàm mô_tả(): chuỗi
+        trả về này.tên() + " có diện tích " + chuỗi(này.diện_tích())
+    hết
+hết
+
+lớp Tròn thực_hiện Hình_học
+    hàm khởi_tạo(r)
+        này.r = r
+    hết
+    hàm diện_tích() trả về 3.14 * này.r * này.r hết
+    hàm tên() trả về "hình tròn" hết
+hết
+
+in(Tròn(2).mô_tả())               # hình tròn có diện tích 12.56
+hàm in_hết(ds: danh_sách[Hình_học]) ... hết   # tên giao diện dùng làm kiểu
+in(thuộc_lớp(Tròn(1), Hình_học))   # đúng
+```
+- Một lớp thực hiện được nhiều giao diện: `lớp A kế_thừa B thực_hiện G1, G2`. Hàm có ở lớp cha cũng được tính.
+- Giao diện kế thừa giao diện: `giao_diện Con_vật kế_thừa Có_tên`.
+- `kiểu_liệt_kê Màu thực_hiện Có_tên` cũng được.
+- Thiếu hàm bắt buộc, hoặc hàm có số tham số khác với giao diện: **báo lỗi trước khi chạy** (khi lớp cha biết chắc), nếu không thì báo khi chạy tới câu `lớp`.
+
+**Hàm tổng quát**: tên biến kiểu viết trong `[...]` ngay sau tên hàm.
+```
+hàm lớn_nhất[T](ds: danh_sách[T]): T
+    đặt m: T = ds[0]
+    lặp mỗi x trong ds làm
+        nếu x > m thì m = x hết
+    hết
+    trả về m
+hết
+lớn_nhất([3, 9, 2])        # 9
+lớn_nhất(["b", "c"])       # c
+lớn_nhất([1, "a"])         # lỗi trước khi chạy: T không thể vừa là số vừa là chuỗi
+
+hàm tổng_dt[T: Hình_học](ds: danh_sách[T]): số ... hết   # ràng buộc: T phải thực hiện Hình_học
+hàm cặp[A, B](a: A, b: B) ... hết                        # nhiều biến kiểu
+```
+- Trong một lần gọi, mỗi biến kiểu là **một** kiểu: số nguyên và số thực cùng là `số`; đối tượng thì là ràng buộc (hoặc `đối_tượng` nếu không có ràng buộc).
+- Kiểu trả về được suy theo lần gọi: `đặt s: chuỗi = lớn_nhất([1, 2])` báo lỗi trước khi chạy.
+
+**Danh sách có kiểu phần tử**: biến khai báo `danh_sách[T]` thì `thêm`, `chèn`, `ds[i] = ...` chỉ nhận phần tử kiểu `T`.
+```
+đặt ds: danh_sách[số] = [1, 2]
+thêm(ds, 3)
+ds.thêm(4)
+thêm(ds, "năm")      # lỗi trước khi chạy (hoặc khi chạy, nếu không biết trước kiểu)
+```
+
 ## 14. Những thứ VietLang **chưa** có
 
 Khối lệnh không dùng `{}`. `++` / `--` chỉ dùng làm câu lệnh riêng, không dùng bên trong biểu thức (`a = b++` là lỗi).

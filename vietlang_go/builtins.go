@@ -228,11 +228,17 @@ func installBuiltins(it *Interp) {
 	})
 	reg("thêm", 2, 2, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "thêm")
+		if l.kieu != nil {
+			it.kiemPhanTu(l, a[1])
+		}
 		l.items = append(l.items, a[1])
 		return nil
 	})
 	reg("chèn", 3, 3, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "chèn")
+		if l.kieu != nil {
+			it.kiemPhanTu(l, a[2])
+		}
 		i := it.needInt(a[1], "chèn")
 		n := len(l.items)
 		if i < 0 {
@@ -288,7 +294,7 @@ func installBuiltins(it *Interp) {
 			for i, v := range x.items {
 				out[n-1-i] = v
 			}
-			return &List{out}
+			return &List{items: out}
 		case string:
 			rs := []rune(x)
 			for i, j := 0, len(rs)-1; i < j; i, j = i+1, j-1 {
@@ -304,14 +310,14 @@ func installBuiltins(it *Interp) {
 		desc := len(a) > 1 && truthy(a[1])
 		out := append([]Value(nil), l.items...)
 		if sortUniform(out, desc) {
-			return &List{out}
+			return &List{items: out}
 		}
 		bad := false
 		slices.SortStableFunc(out, func(x, y Value) int { return cmpForSort(x, y, desc, &bad) })
 		if bad {
 			it.bfail("Không thể sắp xếp danh sách có nhiều loại giá trị khác nhau")
 		}
-		return &List{out}
+		return &List{items: out}
 	})
 	reg("dải", 1, 3, func(it *Interp, a []Value) Value {
 		lo, hi, step := 0, 0, 1
@@ -344,7 +350,7 @@ func installBuiltins(it *Interp) {
 		for i := 0; i < count; i++ {
 			out[i] = int64(lo + i*step)
 		}
-		return &List{out}
+		return &List{items: out}
 	})
 	reg("tổng", 1, 1, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "tổng")
@@ -393,14 +399,14 @@ func installBuiltins(it *Interp) {
 		if !ok {
 			it.bfail("'khóa' cần một từ điển, nhưng gặp %s", loai(a[0]))
 		}
-		return &List{append([]Value(nil), d.keys...)}
+		return &List{items: append([]Value(nil), d.keys...)}
 	})
 	reg("giá_trị", 1, 1, func(it *Interp, a []Value) Value {
 		d, ok := a[0].(*Dict)
 		if !ok {
 			it.bfail("'giá_trị' cần một từ điển, nhưng gặp %s", loai(a[0]))
 		}
-		return &List{append([]Value(nil), d.vals...)}
+		return &List{items: append([]Value(nil), d.vals...)}
 	})
 	reg("chứa", 2, 2, func(it *Interp, a []Value) Value {
 		switch x := a[0].(type) {
@@ -445,7 +451,7 @@ func installBuiltins(it *Interp) {
 		switch x := a[0].(type) {
 		case *List:
 			lo, hi := sliceBounds(len(x.items), optInt(it, a, 1, "cắt"), optInt(it, a, 2, "cắt"))
-			return &List{append([]Value(nil), x.items[lo:hi]...)}
+			return &List{items: append([]Value(nil), x.items[lo:hi]...)}
 		case string:
 			rs := []rune(x)
 			lo, hi := sliceBounds(len(rs), optInt(it, a, 1, "cắt"), optInt(it, a, 2, "cắt"))
@@ -481,7 +487,7 @@ func installBuiltins(it *Interp) {
 		for i, p := range parts {
 			out[i] = p
 		}
-		return &List{out}
+		return &List{items: out}
 	})
 	reg("nối", 1, 2, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "nối")
@@ -696,7 +702,7 @@ func installBuiltins(it *Interp) {
 		for i, s := range it.argv {
 			out[i] = s
 		}
-		return &List{out}
+		return &List{items: out}
 	})
 
 	// --- bậc cao ---
@@ -709,7 +715,7 @@ func installBuiltins(it *Interp) {
 		for i, x := range src {
 			out[i] = it.call(a[1], []Value{x}, line)
 		}
-		return &List{out}
+		return &List{items: out}
 	})
 	reg("lọc", 2, 2, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "lọc")
@@ -722,7 +728,7 @@ func installBuiltins(it *Interp) {
 				out = append(out, x)
 			}
 		}
-		return &List{out}
+		return &List{items: out}
 	})
 	reg("rút_gọn", 3, 3, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "rút_gọn")
@@ -755,7 +761,7 @@ func installBuiltins(it *Interp) {
 		for i, p := range pairs {
 			out[i] = p.v
 		}
-		return &List{out}
+		return &List{items: out}
 	})
 
 	// --- file ---
@@ -811,7 +817,7 @@ func installBuiltins(it *Interp) {
 		for i, n := range names {
 			out[i] = n
 		}
-		return &List{out}
+		return &List{items: out}
 	})
 
 	// --- JSON, định dạng, v.v. ---
@@ -890,9 +896,12 @@ func installBuiltins(it *Interp) {
 		return time.Now().Format("2006-01-02 15:04:05")
 	})
 	reg("thuộc_lớp", 2, 2, func(it *Interp, a []Value) Value {
+		if g, ok := a[1].(*Iface); ok {
+			return thuocGiaoDien(a[0], g)
+		}
 		cls, ok := a[1].(*Class)
 		if !ok {
-			it.bfail("'thuộc_lớp' cần một lớp ở tham số thứ hai")
+			it.bfail("'thuộc_lớp' cần một lớp hoặc giao_diện ở tham số thứ hai")
 		}
 		obj, ok := a[0].(*Object)
 		if !ok {

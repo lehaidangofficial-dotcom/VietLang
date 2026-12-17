@@ -165,6 +165,7 @@ type ClassDef struct {
 	methods []MethodDef
 	sym     Sym
 	fields  []FieldDef
+	ifaces  []Expr // thực_hiện ... (giai đoạn 3)
 }
 
 // FieldDef: thuộc tính khai báo trong thân lớp: đặt tên = giá_trị
@@ -190,6 +191,8 @@ type Parser struct {
 	fnDepth   int
 	propCount int
 	lastProp  bool
+	// mới (giai đoạn 3): tên biến kiểu của các hàm tổng quát đang đọc, trong cùng ở cuối
+	tvars [][]string
 }
 
 // maxNest giới hạn độ lồng nhau khi phân tích cú pháp. Mã lồng quá sâu (ví dụ
@@ -447,11 +450,8 @@ func (ps *Parser) statement() Stmt {
 		case "hàm":
 			if ps.peekN(1).kind == tId {
 				ps.next()
-				name := ps.next().s
-				params, ptypes := ps.params()
-				ret := ps.kieuTraVe()
-				body := ps.funcBody()
-				return &FuncDef{line, name, params, body, symOf(name), ps.fnInfo(params, body, ptypes, ret)}
+				h := ps.docHam(line, false)
+				return &FuncDef{line, h.name, h.params, h.body, symOf(h.name), h.info}
 			}
 		case "trả":
 			ps.next()
@@ -478,6 +478,7 @@ func (ps *Parser) statement() Stmt {
 				ps.next()
 				parent = ps.expr()
 			}
+			ifaces := ps.thucHien()
 			var methods []MethodDef
 			var fields []FieldDef
 			for {
@@ -487,12 +488,8 @@ func (ps *Parser) statement() Stmt {
 					break
 				}
 				if ps.isKw("hàm") && ps.peekN(1).kind == tId {
-					ps.next()
-					mname := ps.next().s
-					params, ptypes := ps.params()
-					ret := ps.kieuTraVe()
-					mbody := ps.funcBody()
-					methods = append(methods, MethodDef{mname, params, mbody, ps.fnInfo(params, mbody, ptypes, ret)})
+					h := ps.docHam(ps.next().line, false)
+					methods = append(methods, MethodDef{h.name, h.params, h.body, h.info})
 				} else if ps.isKw("đặt") {
 					// thuộc tính có giá trị ban đầu: mỗi đối tượng mới nhận một bản riêng
 					fline := ps.next().line
@@ -514,7 +511,7 @@ func (ps *Parser) statement() Stmt {
 						ps.desc(ps.peek())), nil)
 				}
 			}
-			return &ClassDef{line, name, parent, methods, symOf(name), fields}
+			return &ClassDef{line, name, parent, methods, symOf(name), fields, ifaces}
 		case "chọn":
 			ps.next()
 			return ps.switchStmt(line)
@@ -876,9 +873,11 @@ func (ps *Parser) primary() Expr {
 			return &Lit{line, nil}
 		case "hàm":
 			ps.next()
+			ps.tvars = append(ps.tvars, nil) // biến kiểu của hàm bao ngoài: không biết ở đây
 			params, ptypes := ps.params()
 			ret := ps.kieuTraVe()
 			body := ps.funcBody()
+			ps.tvars = ps.tvars[:len(ps.tvars)-1]
 			return &Lambda{line, params, body, ps.fnInfo(params, body, ptypes, ret)}
 		}
 	case tOp:

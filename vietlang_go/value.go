@@ -15,7 +15,10 @@ import (
 //	*List, *Dict, *Func, *Builtin, *Class, *Object, *Bound, *Module, *Super
 type Value interface{}
 
-type List struct{ items []Value }
+type List struct {
+	items []Value
+	kieu  *Kieu // kiểu phần tử bắt buộc (gắn khi khai báo đặt ds: danh_sách[T]); nil = không kiểm tra
+}
 
 type Func struct {
 	name   string
@@ -40,6 +43,7 @@ type Class struct {
 	it      *Interp
 	fields  []classField
 	ftypes  map[string]*Kieu // thuộc tính có khai báo kiểu (gồm cả của lớp cha), nil = không có
+	ifaces  []*Iface         // các giao diện lớp này thực hiện (gồm cả giao diện cha)
 }
 
 // classField: thuộc tính khai báo trong thân lớp, tính lại cho từng đối tượng mới.
@@ -232,6 +236,7 @@ type Env struct {
 	vals   []Value
 	ext    *envExt
 	consts map[Sym]*Let // tên khai báo bằng 'hằng' (nil = không có)
+	tv     *tvBind      // Env của một lần gọi hàm tổng quát: kiểu của các biến kiểu
 	inlS   [envInline]Sym
 	inlV   [envInline]Value
 }

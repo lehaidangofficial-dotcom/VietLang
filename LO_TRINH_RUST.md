@@ -12,7 +12,7 @@ Mục tiêu: VietLang có dần các điểm mạnh của Rust (bắt lỗi trư
 | `Result<T, E>` và toán tử `?` | **Có** | `Kết_quả`, `thành_công` / `thất_bại`, `?` (giai đoạn 2) |
 | `enum` + `match` có tách dữ liệu | **Có** | `kiểu_liệt_kê`, `khớp`, báo thiếu trường hợp trước khi chạy (giai đoạn 2) |
 | Biến bất biến mặc định (`let` / `let mut`) | Một phần | `hằng` không gán lại được (giai đoạn 2); biến thường vẫn gán lại được để mã cũ chạy |
-| `trait` và generic | Chưa | Có lớp, kế thừa. Giai đoạn 3 |
+| `trait` và generic | **Có** | `giao_diện`, `thực_hiện`, hàm mặc định, hàm tổng quát `[T: Ràng_buộc]` (giai đoạn 3) |
 | Cargo: kiểm thử tích hợp, định dạng mã, quản lý thư viện | Một phần | Có `--goi`. Giai đoạn 4 |
 | FFI gọi thư viện C | Một phần | Chỉ Windows, chỉ tham số nguyên / con trỏ. Giai đoạn 5 |
 | Đa luồng thật, an toàn dữ liệu | Một phần | Có luồng, kênh, khóa nhưng có khóa toàn cục (giống Python). Giai đoạn 6 |
@@ -30,7 +30,7 @@ Mục tiêu: VietLang có dần các điểm mạnh của Rust (bắt lỗi trư
 - `hằng x = 1`: không gán lại được.
 Chi tiết: mục 13.10 trong `DacTa_VietLang.md`.
 
-**3. Giao diện chung và kiểu tổng quát (vừa).** `giao_diện` (như `trait`): lớp khai báo `thực_hiện` thì bộ kiểm tra bắt đủ phương thức. Hàm tổng quát `hàm lớn_nhất[T](ds: danh_sách[T]): T`. Kiểm tra `thêm(ds, x)` theo kiểu phần tử.
+**3. Giao diện chung và kiểu tổng quát (đã làm).** `giao_diện` (như `trait`) có hàm bắt buộc và hàm mặc định, giao diện kế thừa giao diện; lớp và kiểu liệt kê khai báo `thực_hiện` thì bộ kiểm tra bắt đủ hàm, đúng số tham số. Hàm tổng quát `hàm lớn_nhất[T](ds: danh_sách[T]): T`, có ràng buộc `[T: Hình_học]`. `thêm(ds, x)`, `chèn`, `ds[i] = x` kiểm tra theo kiểu phần tử. Chi tiết: mục 13.11 trong `DacTa_VietLang.md`.
 
 **4. Bộ công cụ như Cargo (dễ, làm nhanh được).** Khối `kiểm_thử "tên" … hết` và lệnh `--kiem-thu`; `--dinh-dang` để tự sắp đẹp mã; file dự án `vietlang.json` ghi thư viện dùng kèm và khóa phiên bản. Kho thư viện chung trên mạng cần chỗ lưu trữ: bạn quyết sau.
 

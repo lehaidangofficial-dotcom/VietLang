@@ -14,7 +14,7 @@ Tham số 'n' của hàm '(vô danh)' cần kiểu nguyên nhưng nhận số 1.
 1 rỗng
 Tham số 'd' của hàm 'lấy' cần kiểu từ_điển[chuỗi, số] nhưng nhận từ_điển
 hai
-Biến 'hợp' có kiểu số | chuỗi, không gán được danh_sách
+Biến 'hợp' có kiểu số | chuỗi, không gán được danh_sách [1]
 không trả
 Hàm 'không_trả' phải trả về kiểu nguyên nhưng chạy hết mà không 'trả về' giá trị nào
 2
