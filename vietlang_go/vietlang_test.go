@@ -263,6 +263,10 @@ func FuzzParse(f *testing.F) {
 	}
 	f.Add("đặt x = [1, {\"a\": (2 + 3) ** -1}]\nx[0]++\n")
 	f.Add("lớp A\n đặt n = 1\n hàm f()\n trả về này.n\n hết\nhết\n")
+	if b, err := os.ReadFile("../tests/t8_kieu.viet"); err == nil {
+		f.Add(string(b))
+	}
+	f.Add("đặt d: từ_điển[chuỗi, danh_sách[số?]] | rỗng = {}\nhàm f(a: nguyên, b): số -> số\nhết\n")
 	f.Fuzz(func(t *testing.T, src string) {
 		_, _ = parseSource(src)
 	})

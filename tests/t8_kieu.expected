@@ -1,0 +1,29 @@
+5.5 20 rỗng
+An
+[9, 2, 3]
+Khóa của từ điển cần kiểu chuỗi nhưng nhận số 5
+Phần tử của danh sách / từ điển cần kiểu nguyên nhưng được gán chuỗi "hai"
+{"a": 1}
+5
+Thuộc tính 'x' của lớp 'Điểm3' cần kiểu số nhưng nhận chuỗi "ba"
+Thuộc tính 'z' của lớp 'Điểm3' cần kiểu nguyên nhưng nhận số 1.5
+(3, 4)
+Tham số 'q' của hàm 'tên_điểm' cần kiểu Điểm nhưng nhận từ_điển
+8
+Tham số 'n' của hàm '(vô danh)' cần kiểu nguyên nhưng nhận số 1.5
+1 rỗng
+Tham số 'd' của hàm 'lấy' cần kiểu từ_điển[chuỗi, số] nhưng nhận từ_điển
+hai
+Biến 'hợp' có kiểu số | chuỗi, không gán được danh_sách
+không trả
+Hàm 'không_trả' phải trả về kiểu nguyên nhưng chạy hết mà không 'trả về' giá trị nào
+2
+Hàm 'nửa' phải trả về kiểu nguyên nhưng trả về số 1.5
+1
+Biến 'đếm' có kiểu nguyên, không gán được chuỗi "x"
+vẫn gán được
+rỗng
+3
+gì cũng được
+mảng_số
+1 42

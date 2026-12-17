@@ -188,6 +188,39 @@ func chayFile(p string, argv []string) int {
 	return chayNguon(decodeSource(data), filepath.Dir(abs), argv, nil)
 }
 
+// kiemTraCmd: vietlang --kiem-tra a.viet [b.viet ...]: kiểm tra cú pháp + kiểu, không chạy.
+func kiemTraCmd(files []string) int {
+	if len(files) == 0 {
+		fmt.Fprintln(os.Stderr, "Cách dùng: vietlang --kiem-tra file.viet [file2.viet ...]")
+		return 2
+	}
+	code := 0
+	for _, p := range files {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Không đọc được file: %s\n", p)
+			code = 2
+			continue
+		}
+		src := decodeSource(data)
+		_, loi := phanTichVaKiemTra(src)
+		if len(loi) == 0 {
+			fmt.Fprintf(stdout, "%s: không có lỗi\n", p)
+			continue
+		}
+		fmt.Fprintf(stdout, "%s: %d lỗi\n", p, len(loi))
+		flushOut()
+		for _, e := range loi {
+			baoLoi(e, src)
+		}
+		if code == 0 {
+			code = 1
+		}
+	}
+	flushOut()
+	return code
+}
+
 func repl() int {
 	it := newInterp()
 	setupSignals(it)
@@ -645,6 +678,7 @@ Cách dùng:
                                         đóng gói chương trình thành một file .exe chạy độc lập
                                         (chương trình có giao diện tự chạy không hiện cửa sổ đen)
   vietlang --go-loi file.viet           chạy từng bước để gỡ lỗi (điểm dừng, xem biến)
+  vietlang --kiem-tra file.viet         chỉ kiểm tra cú pháp và kiểu dữ liệu, báo mọi lỗi, không chạy
   vietlang --an-toan file.viet          chạy mã chưa tin cậy ở chế độ an toàn: cấm ghi/xóa file,
                                         chạy lệnh, mạng, DLL; chỉ đọc file trong thư mục chương trình
   vietlang --goi cai|go|ds|cap_nhat     quản lý gói (thư viện .viet trong thư mục goi/)
@@ -701,6 +735,8 @@ func run() (code int) {
 			return goLoi(args[1:])
 		case "--goi", "--gói":
 			return goiCmd(args[1:])
+		case "--kiem-tra", "--kiểm-tra":
+			return kiemTraCmd(args[1:])
 		case "-c":
 			if len(args) < 2 {
 				fmt.Fprintln(os.Stderr, "Thiếu đoạn mã sau -c")

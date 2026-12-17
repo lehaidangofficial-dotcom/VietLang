@@ -162,7 +162,7 @@ func (ps *Parser) guiStatement() Stmt {
 		}
 		call := ps.gdCall(line, "_gd_tạo", &Lit{line, kind}, text, &DictLit{line, keys, vals})
 		if alias != "" {
-			return &Let{line, alias, call, symOf(alias)}
+			return &Let{line, alias, call, symOf(alias), nil}
 		}
 		return &ExprStmt{line, call}
 	}

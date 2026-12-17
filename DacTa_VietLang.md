@@ -6,6 +6,7 @@ VietLang là ngôn ngữ lập trình dùng từ khóa tiếng Việt. File này
 - Đuôi file: `.viet`, mã hóa UTF-8.
 - Chạy: `vietlang.exe file.viet` (bản gốc, không cần cài gì) hoặc `python vietlang.py file.viet` (bản Python). Gõ lệnh không kèm file để mở REPL. Hai bản có cú pháp và kết quả giống nhau với các tính năng mục 1–12; tính năng mới của 1.2 và 1.3 (mục 13) chỉ có ở `vietlang.exe`.
 - Có thể gõ **có dấu** (`nếu`, `hết`) hoặc **không dấu** (`neu`, `het`). Hai cách dùng lẫn nhau được.
+- Khai báo kiểu (`đặt x: số = 1`, `hàm f(a: số): số`) là tùy chọn, xem mục 13.9.
 
 ---
 
@@ -497,6 +498,59 @@ Ví dụ đầy đủ: `vi_du\giao_dien.viet`.
 - **Máy chủ HTTP:** khi hàm xử lý gặp lỗi, trình duyệt chỉ nhận "Lỗi máy chủ (500)"; chi tiết lỗi in ra màn hình máy chủ (không lộ mã nguồn cho người ngoài). Có giới hạn thời gian đọc yêu cầu và kích thước tiêu đề để chống treo máy chủ.
 - Báo lỗi cắt bớt dòng mã quá dài (tối đa 160 ký tự).
 
+### 13.9 Khai báo kiểu dữ liệu (mới, có từ bản 1.4)
+
+Khai báo kiểu là **tùy chọn**. Mã không khai báo kiểu chạy y như cũ. Chỗ nào khai báo thì VietLang kiểm tra giúp, giống Rust:
+
+```
+đặt tuổi: nguyên = 20
+đặt tên: chuỗi? = rỗng                  # dấu ? : được phép rỗng
+đặt giá: số | chuỗi = 100                # một trong nhiều kiểu
+đặt điểm: danh_sách[số] = [8, 9.5]
+đặt bảng: từ_điển[chuỗi, nguyên] = {}
+
+hàm cộng(a: số, b: số): số               # kiểu tham số và kiểu trả về
+    trả về a + b
+hết
+đặt nhân_đôi = hàm(n: nguyên) -> nguyên trả về n * 2 hết   # viết ': kiểu' hay '-> kiểu' đều được
+
+lớp Điểm
+    đặt x: số = 0                         # thuộc tính có kiểu
+    hàm khởi_tạo(x: số)
+        này.x = x
+    hết
+hết
+hàm in_điểm(p: Điểm)                     # tên lớp dùng làm kiểu (nhận cả lớp con)
+    in(p.x)
+hết
+```
+
+**Tên kiểu** (viết không dấu cũng được: `so`, `nguyen`, `chuoi`...):
+
+| Kiểu | Nhận giá trị |
+|---|---|
+| `số` | mọi số |
+| `nguyên` | số nguyên (`6 / 3` là nguyên, `2.5` thì không) |
+| `thực` | mọi số (số nguyên cũng được) |
+| `chuỗi` `logic` `rỗng` | chuỗi, `đúng`/`sai`, `rỗng` |
+| `danh_sách` `danh_sách[T]` | danh sách; có `[T]` thì mọi phần tử phải là `T` |
+| `từ_điển` `từ_điển[K, V]` | từ điển; có `[K, V]` thì mọi khóa là `K`, mọi giá trị là `V` |
+| `hàm` `đối_tượng` `lớp` `mô_đun` `mảng_số` | đúng loại đó (`kênh`, `luồng`, `khóa_luồng`... cũng dùng được) |
+| tên lớp, ví dụ `Điểm` (hoặc `tv.Điểm`) | đối tượng của lớp đó hoặc lớp con |
+| `bất_kỳ` | mọi giá trị |
+| `T?` | `T` hoặc `rỗng` |
+| `A \| B` | `A` hoặc `B` |
+
+**Kiểm tra hai lần:**
+
+1. **Trước khi chạy** (giống trình biên dịch Rust): chỗ nào chắc chắn sai kiểu thì báo lỗi ngay, chương trình không chạy dòng nào. Ví dụ `đặt x: số = "abc"`, gọi `cộng("a", 1)`, gọi hàm có khai báo kiểu với sai số tham số, `trả về 1.5` trong hàm `: nguyên`. Xem hết mọi lỗi mà không chạy: `vietlang.exe --kiem-tra file.viet`.
+2. **Lúc chạy**: mỗi lần gán biến có kiểu (kể cả `x += ...`, `x++`, gán từ trong hàm khác), gán `ds[i] = ...` / `d[khóa] = ...` cho biến có kiểu phần tử, gán thuộc tính có kiểu, truyền tham số và trả về. Sai thì báo lỗi tiếng Việt kèm số dòng, bắt được bằng `thử ... bắt`.
+
+Ghi chú:
+- `đặt x: số` (không có giá trị) thì `x` tạm là `rỗng`; mọi lần gán sau phải đúng kiểu.
+- `đặt` lại cùng tên với kiểu khác (hoặc không kiểu) thì biến đó không được kiểm tra khi gán nữa.
+- Chưa kiểm tra: thêm phần tử bằng hàm (`thêm(ds, x)`, `ds.thêm(x)`), và lệnh gõ ở REPL dùng biến khai báo ở dòng REPL trước. Kiểu `[T]` được kiểm tra trên toàn bộ danh sách mỗi khi truyền tham số / trả về / gán, nên danh sách rất lớn sẽ chậm hơn một chút.
+
 ## 14. Những thứ VietLang **chưa** có
 
 Khối lệnh không dùng `{}`. `++` / `--` chỉ dùng làm câu lệnh riêng, không dùng bên trong biểu thức (`a = b++` là lỗi).
@@ -513,6 +567,7 @@ vietlang.exe -c "in(1 + 2)"       chạy một đoạn mã
 vietlang.exe --dong-goi file.viet [-o ten.exe] [--giao-dien | --console]
 vietlang.exe --an-toan file.viet   chạy mã chưa tin cậy ở chế độ an toàn (mục 13.8)
 vietlang.exe --go-loi file.viet    chạy từng bước để gỡ lỗi
+vietlang.exe --kiem-tra file.viet  chỉ kiểm tra cú pháp và kiểu, báo mọi lỗi, không chạy (mục 13.9)
 vietlang.exe --goi cai|ds|go|cap_nhat ...   quản lý gói
 vietlang.exe -v | -h              phiên bản | trợ giúp
 ```

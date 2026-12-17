@@ -1,0 +1,158 @@
+# Kiểm tra khai báo kiểu (mới 1.4): kiểm tra lúc chạy
+đặt tuổi: nguyên = 20
+đặt tên: chuỗi? = rỗng
+hàm cộng(a: số, b: số): số
+    trả về a + b
+hết
+in(cộng(2, 3.5), tuổi, tên)
+tên = "An"
+in(tên)
+
+# danh sách / từ điển có kiểu phần tử
+đặt ds: danh_sách[số] = [1, 2, 3]
+ds[0] = 9
+in(ds)
+đặt t: từ_điển[chuỗi, nguyên] = {}
+t["a"] = 1
+đặt kk = 5
+thử
+    t[kk] = 2
+bắt e
+    in(e)
+hết
+đặt vv = "hai"
+thử
+    t["b"] = vv
+bắt e
+    in(e)
+hết
+in(t)
+
+# lớp: thuộc tính có kiểu, tên lớp dùng làm kiểu
+lớp Điểm
+    đặt x: số = 0
+    đặt y: số = 0
+    hàm khởi_tạo(x: số, y: số)
+        này.x = x
+        này.y = y
+    hết
+    hàm dài(): thực
+        trả về căn(này.x ** 2 + này.y ** 2)
+    hết
+hết
+lớp Điểm3 kế_thừa Điểm
+    đặt z: nguyên = 0
+hết
+đặt p: Điểm = Điểm3(3, 4)
+in(p.dài())
+thử
+    p.x = "ba"
+bắt e
+    in(e)
+hết
+thử
+    p.z = 1.5
+bắt e
+    in(e)
+hết
+hàm tên_điểm(q: Điểm): chuỗi
+    trả về "(" + q.x + ", " + q.y + ")"
+hết
+in(tên_điểm(p))
+thử
+    đặt không_phải = {"x": 1}
+    tên_điểm(không_phải)
+bắt e
+    in(e)
+hết
+
+# hàm ẩn danh có kiểu, kiểu trả về viết bằng ->
+đặt f = hàm(n: nguyên) -> nguyên trả về n * 2 hết
+in(f(4))
+thử
+    in(f(1.5))
+bắt e
+    in(e)
+hết
+
+# kiểu có thể rỗng, kiểu hợp
+hàm lấy(d: từ_điển[chuỗi, số], k: chuỗi): số?
+    nếu k trong d thì
+        trả về d[k]
+    hết
+    trả về rỗng
+hết
+in(lấy({"a": 1}, "a"), lấy({"a": 1}, "b"))
+thử
+    đặt dd = {"a": "x"}
+    in(lấy(dd, "a"))
+bắt e
+    in(e)
+hết
+đặt hợp: số | chuỗi = 1
+hợp = "hai"
+in(hợp)
+thử
+    đặt sai_kiểu = [1]
+    hợp = sai_kiểu
+bắt e
+    in(e)
+hết
+
+# kiểu trả về
+hàm không_trả(): nguyên
+    in("không trả")
+hết
+thử
+    không_trả()
+bắt e
+    in(e)
+hết
+hàm nửa(x: nguyên): nguyên
+    trả về x / 2
+hết
+in(nửa(4))
+thử
+    in(nửa(3))
+bắt e
+    in(e)
+hết
+
+# gán từ trong hàm vào biến toàn cục có kiểu
+đặt đếm: nguyên = 0
+hàm tăng()
+    đếm++
+hết
+tăng()
+in(đếm)
+hàm gán_đếm(v)
+    đếm = v
+hết
+thử
+    gán_đếm("x")
+bắt e
+    in(e)
+hết
+hàm che()
+    đặt đếm = "biến riêng, không có kiểu"
+    đếm = "vẫn gán được"
+    in(đếm)
+hết
+che()
+
+# khai báo kiểu, chưa có giá trị
+đặt chờ: số
+in(chờ)
+chờ = 3
+in(chờ)
+đặt bất_kỳ_gì: bất_kỳ = 1
+bất_kỳ_gì = "gì cũng được"
+in(bất_kỳ_gì)
+đặt m: mảng_số = mảng_số("byte", 2)
+in(loại(m))
+# viết không dấu
+dat k: so = 1
+ham nhan_doi(a: nguyen): nguyen
+    tra ve a * 2
+het
+in(k, nhan_doi(21))
