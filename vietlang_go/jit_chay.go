@@ -224,11 +224,18 @@ func jitBits(v Value) uint64 {
 			return 1
 		}
 	case *NumArray:
-		return uint64(uintptr(unsafe.Pointer(x)))
+		return diaChiCon(unsafe.Pointer(x))
 	case *List:
-		return uint64(uintptr(unsafe.Pointer(x)))
+		return diaChiCon(unsafe.Pointer(x))
 	}
 	return 0
+}
+
+// diaChiCon: địa chỉ của con trỏ p dưới dạng số, để mã máy dùng. Đọc thẳng các bit của
+// con trỏ (cùng cỡ với uintptr) chứ không đổi kiểu số, nên không lẫn với số nguyên của
+// chương trình.
+func diaChiCon(p unsafe.Pointer) uint64 {
+	return uint64(*(*uintptr)(unsafe.Pointer(&p)))
 }
 
 // thuJit: chạy hàm f (Env đã có đối số) bằng mã máy nếu được. ok = false: hãy chạy bằng
