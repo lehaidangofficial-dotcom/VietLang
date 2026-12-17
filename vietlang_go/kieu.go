@@ -32,7 +32,7 @@ type kieuDon struct {
 
 // Tên kiểu có sẵn. Khóa là tên chuẩn (có dấu); viết không dấu cũng được.
 var tenKieuCoSan = []string{"số", "nguyên", "thực", "chuỗi", "logic", "rỗng", "danh_sách", "từ_điển",
-	"hàm", "đối_tượng", "lớp", "mô_đun", "mảng_số", "bất_kỳ"}
+	"hàm", "đối_tượng", "lớp", "mô_đun", "mảng_số", "bất_kỳ", "Kết_quả"}
 
 var tenKieuChuan = map[string]string{}
 
@@ -155,6 +155,10 @@ func (ps *Parser) kieuDon(k *Kieu, ctx string) {
 			if len(d.con) != 2 {
 				ps.fail("Kiểu từ_điển cần hai kiểu (khóa, giá trị), ví dụ: từ_điển[chuỗi, số]", open)
 			}
+		case "Kết_quả":
+			if len(d.con) > 2 {
+				ps.fail("Kiểu Kết_quả nhận tối đa hai kiểu (giá trị, lỗi), ví dụ: Kết_quả[số, chuỗi]", open)
+			}
 		default:
 			ps.fail(fmt.Sprintf("Kiểu '%s' không nhận kiểu con trong [ ]; chỉ danh_sách[...] và từ_điển[..., ...] nhận", name), open)
 		}
@@ -273,6 +277,18 @@ func khopDon(v Value, d *kieuDon) bool {
 	case "mô_đun":
 		_, ok := v.(*Module)
 		return ok
+	case "Kết_quả":
+		e, ok := laKetQua(v)
+		if !ok {
+			return false
+		}
+		if e.v == kqThanhCong && len(d.con) >= 1 {
+			return khop(e.vals[0], d.con[0])
+		}
+		if e.v == kqThatBai && len(d.con) >= 2 {
+			return khop(e.vals[0], d.con[1])
+		}
+		return true
 	}
 	// loại mở rộng: mảng_số, luồng, kênh, khóa_luồng, ...
 	if _, ok := v.(extValue); ok && stripDiacritics(loai(v)) == stripDiacritics(d.ten) {
@@ -296,6 +312,8 @@ func (it *Interp) moTa(v Value) string {
 		return "rỗng"
 	case *Object:
 		return "đối tượng lớp " + x.cls.name
+	case *EnumVal:
+		return x.v.typ.name + "." + it.toStr(x)
 	case string, int64, float64, *big.Int, bool:
 		return loai(v) + " " + shortLine(it.toRepr(v))
 	}

@@ -149,6 +149,9 @@ func (it *Interp) execStmt(st Stmt, env *Env) int {
 				it.fail(s.line, "Biến '%s' khai báo kiểu %s nhưng nhận %s", s.name, s.kieu, it.moTa(v))
 			}
 		}
+		if s.hang || env.consts != nil {
+			it.khaiBaoHang(s, env)
+		}
 		env.setLocal(s.sym, v)
 	case *Assign:
 		it.assign(s, env)
@@ -247,6 +250,9 @@ func (it *Interp) assign(s *Assign, env *Env) {
 		if owner == it.root {
 			it.fail(s.line, "'%s' là tên có sẵn của ngôn ngữ; dùng 'đặt %s = ...' để tạo biến riêng", t.name, t.name)
 		}
+		if owner.consts != nil && owner.consts[t.sym] != nil {
+			it.fail(s.line, "'%s' là hằng (khai báo ở dòng %d), không gán lại được", t.name, owner.consts[t.sym].line)
+		}
 		owner.setLocal(t.sym, val)
 	case *Dot:
 		it.setAttr(it.eval(t.obj, env), t.name, val, s.line)
@@ -261,6 +267,7 @@ func (it *Interp) assign(s *Assign, env *Env) {
 }
 
 func (it *Interp) execFor(s *For, env *Env) int {
+	it.kiemBienLap(s.v, s.vs, env, s.line)
 	a := it.eval(s.a, env)
 	b := it.eval(s.b, env)
 	var st Value = int64(1)
@@ -323,6 +330,7 @@ func abs64(x int64) int64 {
 }
 
 func (it *Interp) execForEach(s *ForEach, env *Env) int {
+	it.kiemBienLap(s.v, s.vs, env, s.line)
 	coll := it.eval(s.it, env)
 	var items []Value
 	switch c := coll.(type) {
@@ -1187,6 +1195,11 @@ func (it *Interp) getAttr(obj Value, name string, line int) Value {
 		}
 		it.fail(line, "Từ điển dùng [\"%s\"] chứ không dùng dấu chấm", name)
 	}
+	if ea, ok := obj.(extAttr); ok {
+		if v, ok := ea.extGetAttr(it, name, line); ok {
+			return v
+		}
+	}
 	if m := it.builtinMethod(obj, name); m != nil {
 		return m
 	}
@@ -1202,6 +1215,9 @@ func (it *Interp) setAttr(obj Value, name string, val Value, line int) {
 		}
 		o.setAttr(name, val)
 	case *Module:
+		if o.env.consts != nil && o.env.consts[symOf(name)] != nil {
+			it.fail(line, "'%s' là hằng của mô đun '%s', không gán lại được", name, o.name)
+		}
 		o.env.setLocalName(name, val)
 	default:
 		it.fail(line, "Không thể gán thuộc tính '%s' cho giá trị loại %s", name, loai(obj))
@@ -1227,6 +1243,7 @@ func (it *Interp) releaseEnv(e *Env) {
 		e.vals[i] = nil
 	}
 	e.parent = nil
+	e.consts = nil
 	e.syms = e.syms[:0]
 	e.vals = e.vals[:0]
 	it.envPool = append(it.envPool, e)
@@ -1297,6 +1314,13 @@ func (it *Interp) callDirect(f *Func, n *Call, caller *Env) Value {
 }
 
 func (it *Interp) runFunc(f *Func, env *Env, line int) Value {
+	if f.info.hasProp {
+		return it.runFuncProp(f, env, line)
+	}
+	return it.runFuncBody(f, env, line)
+}
+
+func (it *Interp) runFuncBody(f *Func, env *Env, line int) Value {
 	if atomic.LoadInt32(&threadsOn) != 0 {
 		it.tick()
 	}

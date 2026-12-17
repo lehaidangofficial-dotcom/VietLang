@@ -54,7 +54,7 @@
   ],
   "wordPattern": "[\\p{L}_][\\p{L}\\p{N}_]*|-?\\d+(\\.\\d+)?",
   "indentationRules": {
-    "increaseIndentPattern": "^\\s*(.*\\b(thì|làm|thi|lam)\\s*$|(hàm|ham|lớp|lop|thử|thu|chọn|chon|khác|khac|bắt|bat|trường_hợp|truong_hop)\\b.*$)",
+    "increaseIndentPattern": "^\\s*(.*\\b(thì|làm|thi|lam)\\s*$|(hàm|ham|lớp|lop|thử|thu|chọn|chon|khớp|khop|kiểu_liệt_kê|kieu_liet_ke|khác|khac|bắt|bat|trường_hợp|truong_hop)\\b.*$)",
     "decreaseIndentPattern": "^\\s*(hết|het|khác|khac|bắt|bat|trường_hợp|truong_hop)\\b"
   }
 }

@@ -8,10 +8,10 @@ Mục tiêu: VietLang có dần các điểm mạnh của Rust (bắt lỗi trư
 |---|---|---|
 | Kiểu tĩnh, báo lỗi sai kiểu trước khi chạy | Chưa | **Giai đoạn 1 (đã làm, bản 1.4):** khai báo kiểu tùy chọn + kiểm tra trước khi chạy |
 | Nhiều kiểu số (`i8`…`i64`, `f32`, `f64`) | Có | `nguyên8`…`nguyên64`, `thực32`, `thực64`, mảng số, số nguyên lớn |
-| `Option<T>` (giá trị có thể rỗng) | Một phần | Bản 1.4 có `T?`. Giai đoạn 2 thêm toán tử xử lý rỗng |
-| `Result<T, E>` và toán tử `?` | Chưa | Hiện dùng `thử … bắt`. Giai đoạn 2 |
-| `enum` + `match` có tách dữ liệu | Chưa | Có `chọn / trường_hợp` đơn giản. Giai đoạn 2 |
-| Biến bất biến mặc định (`let` / `let mut`) | Chưa | Giai đoạn 2: thêm `hằng` |
+| `Option<T>` (giá trị có thể rỗng) | **Có** | `T?`, toán tử `??` và `?` (giai đoạn 2) |
+| `Result<T, E>` và toán tử `?` | **Có** | `Kết_quả`, `thành_công` / `thất_bại`, `?` (giai đoạn 2) |
+| `enum` + `match` có tách dữ liệu | **Có** | `kiểu_liệt_kê`, `khớp`, báo thiếu trường hợp trước khi chạy (giai đoạn 2) |
+| Biến bất biến mặc định (`let` / `let mut`) | Một phần | `hằng` không gán lại được (giai đoạn 2); biến thường vẫn gán lại được để mã cũ chạy |
 | `trait` và generic | Chưa | Có lớp, kế thừa. Giai đoạn 3 |
 | Cargo: kiểm thử tích hợp, định dạng mã, quản lý thư viện | Một phần | Có `--goi`. Giai đoạn 4 |
 | FFI gọi thư viện C | Một phần | Chỉ Windows, chỉ tham số nguyên / con trỏ. Giai đoạn 5 |
@@ -24,10 +24,11 @@ Mục tiêu: VietLang có dần các điểm mạnh của Rust (bắt lỗi trư
 
 **1. Kiểu dữ liệu chặt (đã làm, bản 1.4).** `đặt x: nguyên = 1`, `hàm f(a: số): chuỗi`, `danh_sách[số]`, `từ_điển[chuỗi, số]`, `chuỗi?`, `số | chuỗi`, tên lớp làm kiểu. Báo lỗi chắc chắn sai **trước khi chạy**, kiểm tra tiếp **lúc chạy**. Lệnh `--kiem-tra`. Chi tiết: mục 13.9 trong `DacTa_VietLang.md`.
 
-**2. Xử lý lỗi và rẽ nhánh kiểu Rust (vừa).**
-- `kiểu_liệt_kê` (enum) có dữ liệu kèm theo, và `khớp … trường_hợp` tách dữ liệu ra (như `match`).
-- `Kết_quả` gồm `ổn(giá_trị)` / `lỗi(…)`, toán tử `?` để trả lỗi lên hàm gọi, bộ kiểm tra nhắc khi quên xử lý lỗi.
+**2. Xử lý lỗi và rẽ nhánh kiểu Rust (đã làm).**
+- `kiểu_liệt_kê` (enum) có dữ liệu kèm theo và phương thức, và `khớp … trường_hợp` tách dữ liệu ra (như `match`), có khoảng `1 đến 9`, nhiều mẫu, `_`, điều kiện `nếu`.
+- `Kết_quả` gồm `thành_công(giá_trị)` / `thất_bại(lỗi)` (không dùng tên `lỗi` vì đã là hàm có sẵn), toán tử `?` để trả lỗi lên hàm gọi, `??` lấy giá trị thay thế. Bộ kiểm tra báo lỗi khi `khớp` chưa xét hết trường hợp.
 - `hằng x = 1`: không gán lại được.
+Chi tiết: mục 13.10 trong `DacTa_VietLang.md`.
 
 **3. Giao diện chung và kiểu tổng quát (vừa).** `giao_diện` (như `trait`): lớp khai báo `thực_hiện` thì bộ kiểm tra bắt đủ phương thức. Hàm tổng quát `hàm lớn_nhất[T](ds: danh_sách[T]): T`. Kiểm tra `thêm(ds, x)` theo kiểu phần tử.
 

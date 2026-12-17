@@ -433,6 +433,11 @@ func collectImports(stmts []Stmt, add func(line int, p string, literal bool)) {
 			}
 		case *Lambda:
 			walkS(n.body)
+		case *Coalesce:
+			walkE(n.l)
+			walkE(n.r)
+		case *Propagate:
+			walkE(n.e)
 		}
 	}
 	walkS = func(ss []Stmt) {
@@ -467,6 +472,16 @@ func collectImports(stmts []Stmt, add func(line int, p string, literal bool)) {
 				for _, m := range n.methods {
 					walkS(m.body)
 				}
+			case *EnumDef:
+				for _, m := range n.methods {
+					walkS(m.body)
+				}
+			case *Match:
+				walkE(n.subj)
+				for _, a := range n.arms {
+					walkS(a.body)
+				}
+				walkS(n.els)
 			case *Let:
 				if n.val != nil {
 					walkE(n.val)

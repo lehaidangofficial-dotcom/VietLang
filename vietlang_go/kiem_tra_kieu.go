@@ -15,9 +15,10 @@ const maxLoiKieu = 50
 
 type ktBien struct {
 	kieu    *Kieu
-	xungDot bool   // khai báo nhiều lần với kiểu khác nhau: không kiểm tra
-	ham     *ktHam // khai báo bằng 'hàm tên(...)' (chỉ khi khai báo đúng một lần)
-	lop     bool   // khai báo bằng 'lớp'
+	xungDot bool    // khai báo nhiều lần với kiểu khác nhau: không kiểm tra
+	ham     *ktHam  // khai báo bằng 'hàm tên(...)' (chỉ khi khai báo đúng một lần)
+	enum    *ktEnum // khai báo bằng 'kiểu_liệt_kê' (chỉ khi khai báo đúng một lần)
+	lop     bool    // khai báo bằng 'lớp'
 	daCo    bool
 }
 
@@ -34,7 +35,8 @@ type ktPham struct {
 
 type ktBoKiem struct {
 	loi   []*VietError
-	hamHT *ktHam // hàm đang kiểm tra (để kiểm tra 'trả về')
+	hamHT *ktHam   // hàm đang kiểm tra (để kiểm tra 'trả về')
+	hangs []ktHang // các hằng đã khai báo, theo khối lệnh đang duyệt
 }
 
 // kiemTraKieu: trả về các lỗi kiểu (rỗng nếu không có).
@@ -67,6 +69,7 @@ func (sc *ktPham) them(name string, kieu *Kieu, ham *ktHam, lop bool) {
 		b.kieu = nil
 	}
 	b.ham = nil // khai báo lại: không chắc là hàm nào
+	b.enum = nil
 	if !lop {
 		b.lop = false
 	}
@@ -124,6 +127,8 @@ func (k *ktBoKiem) thuThap(ss []Stmt, sc *ktPham) {
 				}
 			}
 			sc.them(name, nil, nil, false)
+		default:
+			k.thuThap2(s, sc)
 		}
 	}
 }
@@ -156,10 +161,13 @@ func (k *ktBoKiem) thanHam(ten string, params []string, body []Stmt, info *FnInf
 
 // ---------------------------------------------------------------- Duyệt câu lệnh
 func (k *ktBoKiem) cauLenh(ss []Stmt, sc *ktPham) {
+	mark := len(k.hangs)
+	defer func() { k.hangs = k.hangs[:mark] }()
 	for _, s := range ss {
 		switch n := s.(type) {
 		case *Let:
 			k.bieuThuc(n.val, sc)
+			k.khaiBao2(n, sc)
 			if n.kieu != nil && n.val != nil {
 				if st := k.suy(n.val, sc); st != nil && !coTheKhop(st, n.kieu) {
 					k.bao(n.line, "biến '%s' khai báo kiểu %s nhưng được gán %s", n.name, n.kieu, moTaTinh(st))
@@ -177,11 +185,13 @@ func (k *ktBoKiem) cauLenh(ss []Stmt, sc *ktPham) {
 			k.bieuThuc(n.cond, sc)
 			k.cauLenh(n.body, sc)
 		case *For:
+			k.bienLap(n.v, n.line, sc)
 			k.bieuThuc(n.a, sc)
 			k.bieuThuc(n.b, sc)
 			k.bieuThuc(n.step, sc)
 			k.cauLenh(n.body, sc)
 		case *ForEach:
+			k.bienLap(n.v, n.line, sc)
 			k.bieuThuc(n.it, sc)
 			k.cauLenh(n.body, sc)
 		case *Try:
@@ -224,6 +234,8 @@ func (k *ktBoKiem) cauLenh(ss []Stmt, sc *ktPham) {
 			}
 		case *Import:
 			k.bieuThuc(n.path, sc)
+		default:
+			k.cauLenh2(s, sc)
 		}
 	}
 }
@@ -232,6 +244,9 @@ func (k *ktBoKiem) gan(n *Assign, sc *ktPham) {
 	k.bieuThuc(n.val, sc)
 	switch t := n.target.(type) {
 	case *Var:
+		if h := k.timHang(t.name, sc); h != nil {
+			k.baoLoi(n.line, "'%s' là hằng (khai báo ở dòng %d), không gán lại được", t.name, h.dong)
+		}
 		b := sc.tim(t.name)
 		if b == nil || b.kieu == nil {
 			return
@@ -296,6 +311,7 @@ func (k *ktBoKiem) bieuThuc(e Expr, sc *ktPham) {
 		k.bieuThuc(n.idx, sc)
 	case *Dot:
 		k.bieuThuc(n.obj, sc)
+		k.dotEnum(n, sc, true)
 	case *ListLit:
 		for _, x := range n.items {
 			k.bieuThuc(x, sc)
@@ -321,6 +337,9 @@ func (k *ktBoKiem) bieuThuc(e Expr, sc *ktPham) {
 			k.bieuThuc(a, sc)
 		}
 		k.goiHam(n, sc)
+		k.goiEnum(n, sc)
+	default:
+		k.bieuThuc2(e, sc)
 	}
 }
 
@@ -404,12 +423,12 @@ func (k *ktBoKiem) suy(e Expr, sc *ktPham) *Kieu {
 	case *Call:
 		v, ok := n.f.(*Var)
 		if !ok {
-			return nil
+			return k.suy2(e, sc)
 		}
 		b := sc.tim(v.name)
 		switch {
 		case b == nil:
-			return nil
+			return k.suy2(e, sc)
 		case b.ham != nil && b.ham.info != nil:
 			return tuKhaiBao(b.ham.info.ret)
 		case b.lop:
@@ -451,6 +470,8 @@ func (k *ktBoKiem) suy(e Expr, sc *ktPham) *Kieu {
 			}
 			return don("số")
 		}
+	default:
+		return k.suy2(e, sc)
 	}
 	return nil
 }
