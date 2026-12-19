@@ -14,6 +14,7 @@ tam_thoi.txt
 
 # Gói tải về và file hệ điều hành
 goi/
+!kho_goi/goi/
 Thumbs.db
 .DS_Store
 

@@ -1,0 +1,43 @@
+# Gói chuoi_them: vài hàm xử lý chuỗi tiếng Việt.
+# Dùng: nạp "chuoi_them"   rồi   chuoi_them.đảo_chuỗi("abc")
+
+hàm đảo_chuỗi(s: chuỗi): chuỗi
+    đặt r = ""
+    lặp i từ độ_dài(s) - 1 đến 0 bước -1 làm
+        r = r + s[i]
+    hết
+    trả về r
+hết
+
+hàm đếm_từ(s: chuỗi): nguyên
+    đặt dem = 0
+    đặt trong_tu = sai
+    lặp i từ 0 đến độ_dài(s) - 1 làm
+        nếu s[i] == " " thì
+            trong_tu = sai
+        khác nếu không trong_tu thì
+            trong_tu = đúng
+            dem = dem + 1
+        hết
+    hết
+    trả về dem
+hết
+
+hàm lặp_lại(s: chuỗi, n: nguyên, ngăn: chuỗi): chuỗi
+    đặt p = []
+    lặp i từ 1 đến n làm
+        thêm(p, s)
+    hết
+    trả về nối(p, ngăn)
+hết
+
+kiểm_thử "đảo chuỗi có dấu"
+    khẳng_định_bằng(đảo_chuỗi("Việt"), "tệiV")
+    khẳng_định_bằng(đảo_chuỗi(""), "")
+hết
+
+kiểm_thử "đếm từ, lặp lại"
+    khẳng_định_bằng(đếm_từ("  xin   chào  Việt Nam "), 4)
+    khẳng_định_bằng(đếm_từ(""), 0)
+    khẳng_định_bằng(lặp_lại("a", 3, "-"), "a-a-a")
+hết
