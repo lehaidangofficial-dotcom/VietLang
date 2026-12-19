@@ -112,6 +112,8 @@ Chưa làm: gán vào danh sách, tạo mảng mới trong hàm, chuỗi, từ �
 
 **15. Kho gói chung (đã làm).** Giống crates.io: thư mục `kho_goi/` trong kho mã VietLang là chỉ mục gói; `vietlang --goi tim`, `--goi thong_tin`, `--goi cai <tên>[@phiên_bản]`, `--goi dang`. Mỗi phiên bản khóa mã băm sha256, chỉ tải qua https, phiên bản đã đăng không đổi được; kiểm thử tự động kiểm lại cả kho. Chi tiết: mục 13.20 trong `DacTa_VietLang.md`.
 
+**16. Giao diện cửa sổ trên Linux và macOS (đã làm).** Chương trình giao diện viết cho Windows chạy nguyên như vậy trên Linux (GTK 3) và macOS (Cocoa): cửa sổ, nút, nhãn, ô nhập, màu, viền, sự kiện bấm, hẹn giờ, hộp thoại, chụp cửa sổ. Kiểm thử tự động chạy bài kiểm tra giao diện của bản Windows trên cả hai hệ và so ảnh chụp. Chi tiết: mục 13.21 trong `DacTa_VietLang.md`.
+
 ## Vì sao không làm "quyền sở hữu và mượn" giống hệt Rust
 
 Đây là phần khó học nhất của Rust. Rust cần nó vì Rust không có bộ dọn rác. VietLang đã an toàn bộ nhớ nhờ bộ dọn rác, nên thêm phần này chỉ làm ngôn ngữ khó hơn mà không an toàn hơn. Thay vào đó VietLang lấy phần có ích cho người viết mã: biến `hằng` (giai đoạn 2) và luật an toàn giữa các luồng (giai đoạn 6).

@@ -488,7 +488,7 @@ http_phục_vụ(8080, xử_lý)
 - **Quản lý gói:** `vietlang.exe --goi cai <url hoặc file.viet> [tên] [--sha256 <mã_băm>]` tải gói về thư mục `goi\` (ghi nguồn và mã băm vào `goi\goi.json`). Từ 1.3: url phải là `https://`; có `--sha256` thì chỉ cài khi nội dung đúng mã băm; mỗi lần `nạp` gói, VietLang so lại mã băm và báo lỗi nếu file gói bị sửa sau khi cài; `--goi ds`, `--goi go <tên>`, `--goi cap_nhat`. Trong chương trình: `nạp "tên"` tự tìm trong `goi\` cạnh chương trình rồi cạnh `vietlang.exe`. Gói cũng có thể là file `.viet` bất kỳ trên mạng hoặc trên máy; kho gói chung xem mục 13.20.
 - **VS Code:** thư mục `ma_nguon\cong_cu\vscode-vietlang` (trong file zip mã nguồn) là phần mở rộng tô màu cú pháp; chép vào `%USERPROFILE%\.vscode\extensions\` rồi mở lại VS Code.
 
-### 13.7 Giao diện cửa sổ (chỉ Windows)
+### 13.7 Giao diện cửa sổ (Windows, Linux, macOS; mục 13.21)
 
 Viết như nói chuyện. Chạy hết chương trình thì cửa sổ tự hiện ra, đóng cửa sổ là chương trình kết thúc.
 
@@ -530,7 +530,7 @@ Các hàm (dùng kiểu `x.hàm(...)` hoặc `hàm(x, ...)`):
 | `hẹn_giờ(cửa_sổ, mili_giây, hàm, lặp_lại=sai)` `hủy_hẹn_giờ(cửa_sổ, mã)` | hẹn giờ chạy hàm |
 | `hộp_thoại(nội_dung, tiêu_đề)` `hỏi_có_không(câu_hỏi)` → đúng/sai | hộp thông báo |
 | `đóng_cửa_sổ(x)` `chạy_giao_diện()` `chụp_cửa_sổ(cửa_sổ, "ảnh.png")` | đóng, chạy ngay (không đợi hết chương trình), chụp ảnh |
-| `phát_âm_thanh("file.wav", lặp=sai)` `dừng_âm_thanh()` | phát âm thanh .wav (chạy nền, chỉ Windows); đọc, ghi, xử lý và phát mẫu âm thanh: mục 13.17 |
+| `phát_âm_thanh("file.wav", lặp=sai)` `dừng_âm_thanh()` | phát âm thanh .wav (chạy nền, chỉ Windows; Linux/macOS dùng `phát_mẫu(đọc_wav(...))`); đọc, ghi, xử lý và phát mẫu âm thanh: mục 13.17 |
 | `cửa_sổ(tiêu_đề, rộng, cao)` `nút(cửa_sổ, chữ, x, y, rộng, cao)` `nhãn_chữ(...)` `ô_nhập(...)` | tạo bằng hàm (`cửa_sổ` có thể là `rỗng`) |
 
 - Ô nhập cao từ 60 trở lên thì gõ được nhiều dòng.
@@ -924,6 +924,17 @@ Giống crates.io của Rust: các gói đăng chung một chỗ (mặc định 
 - Biến môi trường `VIETLANG_KHO` (phải là `https://`) để dùng kho khác.
 
 Kho có sẵn các gói `toan_hoc`, `thong_ke`, `chuoi_them`. Cách đăng gói: `kho_goi/README.md`.
+
+### 13.21 Giao diện cửa sổ trên Linux và macOS (mới, giai đoạn 16)
+
+Cùng một chương trình giao diện (mục 13.7) giờ chạy trên cả ba hệ điều hành, không phải sửa dòng nào: `tạo cửa sổ`, `tạo nút`, `tạo nhãn`, `tạo ô nhập`, màu, viền, cỡ chữ, `bên cạnh`, `khi bấm nút ... thì`, hẹn giờ, hộp thoại, `chụp_cửa_sổ` và mọi hàm giao diện khác đều có đủ.
+
+- Linux: dùng GTK 3 có sẵn trên máy (`libgtk-3.so.0`), mở trên X11 hoặc Wayland. Không cần cài thêm gì khi biên dịch; máy không có GTK hoặc không có màn hình thì báo lỗi tiếng Việt thay vì dừng đột ngột.
+- macOS: dùng Cocoa (AppKit) của hệ điều hành.
+- Vị trí, cỡ, màu các phần tử giống bản Windows (ô nhập cao từ 60 điểm trở lên là ô nhiều dòng).
+- `phát_âm_thanh` vẫn chỉ có trên Windows; trên Linux/macOS báo lỗi kèm cách thay bằng `phát_mẫu(đọc_wav("tệp.wav"))`.
+
+Kiểm thử tự động chạy chính bài kiểm tra giao diện của bản Windows (`tests/t6_giaodien.viet`) trên Linux (màn hình ảo Xvfb) và macOS, so từng dòng kết quả in ra và đếm màu trong ảnh chụp cửa sổ.
 
 ## 14. Những thứ VietLang **chưa** có
 

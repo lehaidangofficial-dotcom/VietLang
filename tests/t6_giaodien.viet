@@ -1,5 +1,5 @@
 # Kiểm tra phần 8: giao diện cửa sổ + câu tiếng Việt
-# chỉ_windows (bộ kiểm tra bỏ qua file này khi chạy trên Linux/macOS)
+# chỉ_windows (bộ kiểm tra bỏ qua file này trên Linux/macOS vì cần màn hình; ở đó go test giai đoạn 16 chạy nó)
 tạo cửa sổ "Máy nghe nhạc" rộng 360 là cs
 tạo nhãn "Chưa phát" cỡ chữ 18 là trạng_thái
 tạo nút "Phát" màu đỏ viền xanh chữ trắng
