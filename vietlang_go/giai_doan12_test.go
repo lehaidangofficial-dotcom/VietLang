@@ -143,3 +143,17 @@ func TestGiaiDoan12NgauNhien(t *testing.T) {
 		}
 	}
 }
+
+// Hàm có quá nhiều biến (hơn jitOToiDa ô nhớ) không dịch ra mã máy, vẫn chạy đúng.
+func TestGiaiDoan12QuaNhieuBien(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("hàm lon(n)\n    đặt t = 0.0\n")
+	for k := 0; k < jitOToiDa+10; k++ {
+		fmt.Fprintf(&b, "    đặt b%d = %d.5\n", k, k%7)
+	}
+	b.WriteString("    lặp i từ 1 đến n làm\n        t = t + b3 * i\n    hết\n    trả về t + b4100\nhết\nin(lon(10))\n")
+	jit, tdich, n := chayHaiCach(t, b.String())
+	if jit != tdich || n != 0 {
+		t.Fatalf("mã máy %q, thông dịch %q, %d lần chạy bằng mã máy", jit, tdich, n)
+	}
+}

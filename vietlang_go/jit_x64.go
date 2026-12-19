@@ -308,6 +308,10 @@ var jitRegBien = []int{rBX, rSI, rDI, 8, 9, 10, 11}
 
 // chonThanhGhi: biến dùng nhiều nhất (tính theo độ sâu vòng lặp) được giữ trong thanh ghi.
 func (g *jitSinh) chonThanhGhi(h *jitHam) []int {
+	if h.soO > jitOToiDa {
+		g.hong = true // hàm có quá nhiều biến: để bộ thông dịch lo
+		return nil
+	}
 	nang := make([]float64, h.soO)
 	var bt func(e Expr, w float64)
 	bt = func(e Expr, w float64) {
@@ -389,6 +393,9 @@ func (g *jitSinh) chonThanhGhi(h *jitHam) []int {
 	g.regX = chia(true, jitRegX)
 	return chia(false, jitRegBien)
 }
+
+// jitOToiDa: số ô nhớ (biến cục bộ, ô ẩn của vòng lặp) nhiều nhất của một hàm được dịch.
+const jitOToiDa = 4096
 
 // jitRegX: xmm giữ biến số thực (Windows: phải giữ nguyên cho nơi gọi, đã lưu ở cửa vào).
 var jitRegX = []int{6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
@@ -494,6 +501,9 @@ func (g *jitSinh) ham(i int, h *jitHam) {
 	g.cuoi = a.nhanMoi()
 	n := len(h.params)
 	g.reg = g.chonThanhGhi(h)
+	if g.hong {
+		return
+	}
 	var dungReg, dungX []int // thanh ghi, xmm hàm này dùng (phải lưu lại)
 	for i, q := range g.reg {
 		if q >= 0 {
