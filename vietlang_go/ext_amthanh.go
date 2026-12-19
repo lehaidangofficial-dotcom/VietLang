@@ -455,7 +455,7 @@ func (it *Interp) amThanhKenh(v Value, ten string) []*NumArray {
 	case *NumArray:
 		kenh = []*NumArray{x}
 	case *List:
-		for i, e := range x.items {
+		for i, e := range x.ds() {
 			a, ok := e.(*NumArray)
 			if !ok {
 				it.bfail("'%s': kênh thứ %d phải là mảng_số, nhận %s", ten, i+1, loai(e))
@@ -574,7 +574,7 @@ func installAmThanh(it *Interp, reg regFn) {
 		for i, k := range ks {
 			items[i] = k
 		}
-		d.set("kênh", &List{items: items})
+		d.set("kênh", &List{vals: items})
 		return d
 	})
 	reg("ghi_wav", 2, 4, func(it *Interp, a []Value) Value {

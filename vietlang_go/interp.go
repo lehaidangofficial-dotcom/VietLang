@@ -307,6 +307,10 @@ func (it *Interp) execFor(s *For, env *Env) int {
 	if ai, ok := a.(int64); ok {
 		if bi, ok := b.(int64); ok {
 			if si, ok := st.(int64); ok && abs64(ai) < 1<<60 && abs64(bi) < 1<<60 && abs64(si) < 1<<60 {
+				// vòng lặp nhiều lần lặp: thử dịch riêng ra mã máy (jit_vong.go)
+				if soLan := soLanLap(ai, bi, si); soLan >= jitVongToiThieu && it.thuJitVong(s, env, soLan) {
+					return ctlNone
+				}
 				for i := ai; (si > 0 && i <= bi) || (si < 0 && i >= bi); i += si {
 					it.checkStop(s.line)
 					env.setLocal(s.vs, it.boxInt(i))
@@ -343,6 +347,17 @@ func (it *Interp) execFor(s *For, env *Env) int {
 	return ctlNone
 }
 
+// soLanLap: số lần lặp của 'lặp v từ a đến b bước s' (s khác 0, các số nhỏ hơn 2^60).
+func soLanLap(a, b, s int64) int64 {
+	switch {
+	case s > 0 && b >= a:
+		return (b-a)/s + 1
+	case s < 0 && b <= a:
+		return (a-b)/(-s) + 1
+	}
+	return 0
+}
+
 func abs64(x int64) int64 {
 	if x < 0 {
 		return -x
@@ -356,7 +371,24 @@ func (it *Interp) execForEach(s *ForEach, env *Env) int {
 	var items []Value
 	switch c := coll.(type) {
 	case *List:
-		items = append([]Value(nil), c.items...)
+		if c.loai() != lkChung {
+			// danh sách lưu thẳng số: chép dãy số (lặp trên bản chép như dạng chung)
+			// rồi đóng hộp từng số khi tới lượt
+			ban := &List{phu: &listPhu{loai: c.phu.loai, so: banChep(c.phu.so), thuc: banChep(c.phu.thuc)}}
+			for i := 0; i < ban.dai(); i++ {
+				it.checkStop(s.line)
+				env.setLocal(s.vs, ban.lay(i, &it.hopSo))
+				k := it.execBlock(s.body, env)
+				if k == ctlBreak {
+					break
+				}
+				if k == ctlReturn {
+					return k
+				}
+			}
+			return ctlNone
+		}
+		items = append([]Value(nil), c.ds()...)
 	case string:
 		for _, r := range c {
 			items = append(items, string(r))
@@ -650,7 +682,7 @@ func (it *Interp) eval(e Expr, env *Env) Value {
 		for i, x := range n.items {
 			items[i] = it.eval(x, env)
 		}
-		return &List{items: items}
+		return danhSachTu(items)
 	case *DictLit:
 		d := newDict()
 		for i, k := range n.keys {
@@ -682,7 +714,7 @@ func (it *Interp) contains(container, x Value, line int) bool {
 		}
 		return strings.Contains(c, xs)
 	case *List:
-		for _, i := range c.items {
+		for _, i := range c.ds() {
 			if equals(x, i) {
 				return true
 			}
@@ -824,10 +856,10 @@ func (it *Interp) binop(op int, a, b Value, line int) Value {
 		}
 		if x, ok := a.(*List); ok {
 			if y, ok := b.(*List); ok {
-				items := make([]Value, 0, len(x.items)+len(y.items))
-				items = append(items, x.items...)
-				items = append(items, y.items...)
-				return &List{items: items}
+				items := make([]Value, 0, len(x.ds())+len(y.ds()))
+				items = append(items, x.ds()...)
+				items = append(items, y.ds()...)
+				return &List{vals: items}
 			}
 		}
 		it.fail(line, "Không thể cộng %s với %s", loai(a), loai(b))
@@ -880,14 +912,18 @@ func (it *Interp) repeat(v Value, n int64, line int) (Value, bool) {
 		}
 		return strings.Repeat(x, int(n)), true
 	case *List:
-		if int64(len(x.items))*min64(n, 1<<40) > 10000000 && n > 0 {
+		if int64(len(x.ds()))*min64(n, 1<<40) > 10000000 && n > 0 {
 			it.fail(line, "Kết quả quá lớn")
 		}
-		items := make([]Value, 0, len(x.items)*int(n))
-		for i := int64(0); i < n; i++ {
-			items = append(items, x.items...)
+		lan := 0 // n lớn hơn 10 triệu chỉ xảy ra khi danh sách rỗng: kết quả vẫn rỗng
+		if n > 0 && n <= 10000000 {
+			lan = int(n)
 		}
-		return &List{items: items}, true
+		items := make([]Value, 0, len(x.ds())*lan)
+		for i := 0; i < lan; i++ {
+			items = append(items, x.ds()...)
+		}
+		return &List{vals: items}, true
 	}
 	return nil, false
 }
@@ -1151,14 +1187,14 @@ func (it *Interp) getIndex(obj, idx Value, line int) Value {
 	switch o := obj.(type) {
 	case *List:
 		i := it.toIndex(idx, line)
-		n := len(o.items)
+		n := o.dai()
 		if i < 0 {
 			i += n
 		}
 		if i < 0 || i >= n {
 			it.fail(line, "Chỉ số %s nằm ngoài phạm vi (độ dài là %d, chỉ số từ 0 đến %d)", it.toStr(idx), n, n-1)
 		}
-		return o.items[i]
+		return o.lay(i, &it.hopSo)
 	case string:
 		i := it.toIndex(idx, line)
 		n := runeLen(o)
@@ -1190,17 +1226,17 @@ func (it *Interp) setIndex(obj, idx, val Value, line int) {
 	switch o := obj.(type) {
 	case *List:
 		i := it.toIndex(idx, line)
-		n := len(o.items)
+		n := o.dai()
 		if i < 0 {
 			i += n
 		}
 		if i < 0 || i >= n {
 			it.fail(line, "Chỉ số %s nằm ngoài phạm vi (độ dài là %d)", it.toStr(idx), n)
 		}
-		if o.kieu != nil && !khop(val, o.kieu) {
-			it.fail(line, "Danh sách này chỉ chứa phần tử kiểu %s, không gán được %s", o.kieu, it.moTa(val))
+		if k := o.kieuPT(); k != nil && !khop(val, k) {
+			it.fail(line, "Danh sách này chỉ chứa phần tử kiểu %s, không gán được %s", k, it.moTa(val))
 		}
-		o.items[i] = val
+		o.dat(i, val)
 	case *Dict:
 		if !o.set(idx, val) {
 			it.fail(line, "Khóa của từ điển phải là số, chuỗi hoặc logic")

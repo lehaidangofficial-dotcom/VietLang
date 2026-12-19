@@ -34,6 +34,11 @@ const (
 	jkMangT64  // mảng_số thực64
 	jkDSNguyen // danh sách mà phần tử đầu là số nguyên (đọc phần tử nào khác kiểu thì chạy lại)
 	jkDSThuc   // danh sách mà phần tử đầu là số thực
+
+	// Giai đoạn 13: danh sách lưu thẳng số (List.phu.so / List.phu.thuc). Mã máy đọc,
+	// ghi, thêm phần tử thẳng vào dãy số.
+	jkGonNguyen // danh sách chỉ gồm số nguyên (cả danh sách rỗng: đổi sang dạng này lúc vào)
+	jkGonThuc   // danh sách chỉ gồm số thực
 )
 
 func jkCua(v Value) jk {
@@ -47,10 +52,26 @@ func jkCua(v Value) jk {
 	case *NumArray:
 		return jkMangByte + jk(x.kind)
 	case *List:
-		if len(x.items) == 0 {
+		kieu := x.kieuPT()
+		switch x.loai() {
+		case lkNguyen:
+			if kieuKhaiBaoHop(kieu, jkNguyen) {
+				return jkGonNguyen
+			}
+			return jkChua
+		case lkThuc:
+			if kieuKhaiBaoHop(kieu, jkThuc) {
+				return jkGonThuc
+			}
+			return jkChua
+		}
+		if len(x.vals) == 0 {
+			if kieuKhaiBaoHop(kieu, jkNguyen) {
+				return jkGonNguyen // lúc vào mã máy đổi sang dạng lưu thẳng số nguyên
+			}
 			return jkDSNguyen
 		}
-		switch x.items[0].(type) {
+		switch x.vals[0].(type) {
 		case int64:
 			return jkDSNguyen
 		case float64:
@@ -63,13 +84,14 @@ func jkCua(v Value) jk {
 // laMang: mảng_số (đọc và ghi được). laDS: danh sách (chỉ đọc). laTho: giá trị đơn.
 func laMang(k jk) bool { return k >= jkMangByte && k <= jkMangT64 }
 func laDS(k jk) bool   { return k == jkDSNguyen || k == jkDSThuc }
-func laChua(k jk) bool { return laMang(k) || laDS(k) }
+func laGon(k jk) bool  { return k == jkGonNguyen || k == jkGonThuc }
+func laChua(k jk) bool { return laMang(k) || laDS(k) || laGon(k) }
 func laTho(k jk) bool  { return k == jkNguyen || k == jkThuc || k == jkLogic }
 
 // kieuPhanTu: kiểu của một phần tử đọc ra từ mảng / danh sách kiểu k.
 func kieuPhanTu(k jk) jk {
 	switch k {
-	case jkMangT32, jkMangT64, jkDSThuc:
+	case jkMangT32, jkMangT64, jkDSThuc, jkGonThuc:
 		return jkThuc
 	}
 	return jkNguyen
@@ -89,6 +111,8 @@ type jitDonVi struct {
 
 	coChua bool // có đụng tới mảng / danh sách: không nhả khóa cho luồng khác khi chạy
 	coGhi  bool // có ghi vào mảng_số: phải trả lại như cũ khi chạy lại bằng bộ thông dịch
+	coThem bool // có thêm phần tử vào danh sách: phải trả độ dài về như cũ khi chạy lại
+	soRa   int  // vòng lặp dịch riêng (jit_vong.go): số biến phải ghi lại khi chạy xong
 	ghi    jitCachGhi
 }
 
@@ -105,9 +129,13 @@ const (
 	jdDoDai = iota
 	jdCan
 	jdTuyetDoi
+	jdThem
 )
 
-var jitHamCoSan = map[string]int{"độ_dài": jdDoDai, "căn": jdCan, "tuyệt_đối": jdTuyetDoi}
+var jitHamCoSan = map[string]int{"độ_dài": jdDoDai, "căn": jdCan, "tuyệt_đối": jdTuyetDoi, "thêm": jdThem}
+
+// jitSoDoiSo: số đối số của hàm có sẵn mà mã máy làm thay.
+var jitSoDoiSo = [...]int{jdDoDai: 1, jdCan: 1, jdTuyetDoi: 1, jdThem: 2}
 
 type jitVao struct {
 	ham int
@@ -141,6 +169,13 @@ type jitHam struct {
 	exK   map[Expr]jk     // kiểu của từng biểu thức
 	lapO  map[*For][3]int // ô nhớ ẩn của vòng lặp từ...đến: đếm, cận, bước
 	soO   int
+
+	vong  bool     // thân là một vòng lặp dịch riêng (jit_vong.go): không có 'trả về'
+	raTen []string // vòng lặp dịch riêng: biến ghi lại vào môi trường khi chạy xong
+	ra    []int    // ô nhớ của các biến đó
+	// biến khai báo trong vòng lặp dịch riêng mà lúc vào chưa có: tên ô cờ "đã gán"
+	// (chạy xong cờ = 0 thì không tạo biến, như bộ thông dịch)
+	coTen map[string]string
 }
 
 type jitPT struct {
@@ -206,6 +241,11 @@ func (it *Interp) jitPhanTich(f *Func, base *Env, args []Value) *jitDonVi {
 	if p.hong {
 		return nil
 	}
+	return p.hoanTat()
+}
+
+// hoanTat: suy kiểu cho tới khi không còn gì thay đổi, kiểm tra lần cuối, đặt ô nhớ.
+func (p *jitPT) hoanTat() *jitDonVi {
 	for vong := 0; vong < 30; vong++ {
 		p.doi = false
 		for i := 0; i < len(p.u.hams) && !p.hong; i++ {
@@ -229,7 +269,7 @@ func (it *Interp) jitPhanTich(f *Func, base *Env, args []Value) *jitDonVi {
 			p.hong = true
 		}
 	}
-	if p.hong || p.doi || len(p.u.vao) > 200 || len(f.params) > 30 {
+	if p.hong || p.doi || len(p.u.vao) > 200 || len(p.u.hams[0].params) > 30 {
 		return nil
 	}
 	for _, h := range p.u.hams {
@@ -424,6 +464,10 @@ func (p *jitPT) cau(h *jitHam, s Stmt, lap int) {
 		p.datBien(h, x.v, jkNguyen)
 		p.khoi(h, x.body, lap+1)
 	case *Return:
+		if h.vong {
+			p.hong = true // 'trả về' trong vòng lặp dịch riêng: thoát khỏi cả hàm ngoài
+			return
+		}
 		if x.e == nil {
 			p.datVe(h, jkRong)
 			return
@@ -455,7 +499,13 @@ func (p *jitPT) ganPhanTu(h *jitHam, x *Assign, ix *Index) {
 	ki := p.bt(h, ix.idx)
 	kv := p.bt(h, x.val)
 	switch {
-	case ko != jkChua && !laMang(ko): // danh sách: ghi phải tạo giá trị mới, để bộ thông dịch lo
+	case ko != jkChua && laGon(ko):
+		// danh sách lưu thẳng số: chỉ ghi được số cùng loại (khác loại thì danh sách
+		// phải đổi sang dạng chung, để bộ thông dịch lo)
+		if kv != jkChua && kv != kieuPhanTu(ko) {
+			p.hong = true
+		}
+	case ko != jkChua && !laMang(ko): // danh sách dạng chung: để bộ thông dịch lo
 		p.hong = true
 	case ki != jkChua && ki != jkNguyen:
 		p.hong = true
@@ -670,7 +720,7 @@ func (p *jitPT) goiHam(h *jitHam, c *Call) jk {
 	}
 	if b, ok := fv.(*Builtin); ok {
 		loai, co := jitHamCoSan[b.name]
-		if !co || len(c.args) != 1 {
+		if !co || len(c.args) != jitSoDoiSo[loai] {
 			p.hong = true
 			return jkChua
 		}
@@ -746,6 +796,23 @@ func (p *jitPT) goiCoSan(h *jitHam, c *Call, loai int) jk {
 			return jkChua
 		}
 		return k
+	case jdThem:
+		// thêm(ds, x): ds lưu thẳng số, x cùng loại số với phần tử
+		if !laGon(k) {
+			p.hong = true
+			return jkChua
+		}
+		kv := p.bt(h, c.args[1])
+		if kv == jkChua {
+			return jkChua
+		}
+		if kv != kieuPhanTu(k) {
+			p.hong = true
+			return jkChua
+		}
+		p.u.coChua = true
+		p.u.coThem = true
+		return jkRong
 	}
 	p.hong = true
 	return jkChua
@@ -856,6 +923,9 @@ func (p *jitPT) xepO(h *jitHam) {
 			h.lapO[x] = [3]int{}
 		}
 	})
+	for _, t := range h.coTen {
+		ten = append(ten, t) // cờ "đã gán" của vòng lặp dịch riêng
+	}
 	for _, t := range ten {
 		if _, ok := h.o[t]; !ok {
 			h.o[t] = n
@@ -867,4 +937,8 @@ func (p *jitPT) xepO(h *jitHam) {
 		n += 3
 	}
 	h.soO = n
+	h.ra = h.ra[:0]
+	for _, t := range h.raTen {
+		h.ra = append(h.ra, h.o[t])
+	}
 }

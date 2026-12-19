@@ -238,7 +238,7 @@ func (p *jsonParser) array() (Value, bool) {
 	if p.i < len(p.s) && p.s[p.i] == ']' {
 		p.i++
 		p.depth--
-		return &List{items: items}, true
+		return &List{vals: items}, true
 	}
 	for {
 		v, ok := p.value()
@@ -257,7 +257,7 @@ func (p *jsonParser) array() (Value, bool) {
 		if p.s[p.i] == ']' {
 			p.i++
 			p.depth--
-			return &List{items: items}, true
+			return &List{vals: items}, true
 		}
 		return nil, false
 	}
@@ -395,12 +395,12 @@ func dumpJSON(sb *strings.Builder, v Value, indent bool, level int) bool {
 	case string:
 		jsonString(sb, x)
 	case *List:
-		if len(x.items) == 0 {
+		if len(x.ds()) == 0 {
 			sb.WriteString("[]")
 			return true
 		}
 		sb.WriteByte('[')
-		for i, e := range x.items {
+		for i, e := range x.ds() {
 			if i > 0 {
 				sb.WriteByte(',')
 				if !indent {

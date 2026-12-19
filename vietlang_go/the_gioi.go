@@ -95,10 +95,18 @@ func (c *boChep) chep(v Value) Value {
 		if y, ok := c.memo[x]; ok {
 			return y
 		}
-		n := &List{kieu: x.kieu, items: make([]Value, len(x.items))}
+		n := &List{}
+		n.datKieu(x.kieuPT())
 		c.memo[x] = n
-		for i, e := range x.items {
-			n.items[i] = c.chep(e)
+		if p := x.phu; p != nil && p.loai != lkChung {
+			// danh sách lưu thẳng số: chép dãy số, không đổi danh sách gốc
+			n.batDauGon(p.loai)
+			n.phu.so, n.phu.thuc = banChep(p.so), banChep(p.thuc)
+			return n
+		}
+		n.vals = make([]Value, len(x.vals))
+		for i, e := range x.vals {
+			n.vals[i] = c.chep(e)
 		}
 		return n
 	case *Dict:
@@ -468,8 +476,8 @@ func (it *Interp) songSong(f Value, ds *List, soLuong int) *List {
 	if !laHamGoiDuoc(f) {
 		it.bfail("'song_song' cần một hàm, nhưng gặp %s", loai(f))
 	}
-	n := len(ds.items)
-	out := &List{items: make([]Value, n)}
+	n := len(ds.ds())
+	out := &List{vals: make([]Value, n)}
 	if n == 0 {
 		return out
 	}
@@ -493,7 +501,7 @@ func (it *Interp) songSong(f Value, ds *List, soLuong int) *List {
 		th := &tho{w: w, f: c.chep(f)}
 		for i := k; i < n; i += soLuong {
 			th.viTri = append(th.viTri, i)
-			th.phan = append(th.phan, c.chep(ds.items[i]))
+			th.phan = append(th.phan, c.chep(ds.ds()[i]))
 		}
 		thos[k] = th
 	}
@@ -535,7 +543,7 @@ func (it *Interp) songSong(f Value, ds *List, soLuong int) *List {
 					loiMu.Unlock()
 					return
 				}
-				out.items[i] = kq
+				out.ds()[i] = kq
 			}
 		}(th)
 	}

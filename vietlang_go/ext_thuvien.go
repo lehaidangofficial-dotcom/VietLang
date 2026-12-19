@@ -45,7 +45,7 @@ func strList(ss []string) *List {
 	for i, s := range ss {
 		items[i] = s
 	}
-	return &List{items: items}
+	return &List{vals: items}
 }
 
 // toBytes: chuỗi hoặc mảng_số byte -> []byte
@@ -470,8 +470,8 @@ func installStdlib(it *Interp, reg regFn) {
 		var cmd *exec.Cmd
 		if len(a) > 1 && a[1] != nil {
 			l := it.needList(a[1], "chạy_lệnh")
-			args := make([]string, len(l.items))
-			for i, x := range l.items {
+			args := make([]string, len(l.ds()))
+			for i, x := range l.ds() {
 				args[i] = it.toStr(x)
 			}
 			cmd = exec.Command(name, args...)

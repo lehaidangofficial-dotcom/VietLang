@@ -134,8 +134,8 @@ func (it *Interp) toSliceInt(v Value, line int) int {
 func (it *Interp) sliceValue(obj Value, lo, hi *int, line int) Value {
 	switch x := obj.(type) {
 	case *List:
-		a, b := sliceBounds(len(x.items), lo, hi)
-		return &List{items: append([]Value(nil), x.items[a:b]...)}
+		a, b := sliceBounds(len(x.ds()), lo, hi)
+		return &List{vals: append([]Value(nil), x.ds()[a:b]...)}
 	case string:
 		rs := []rune(x)
 		a, b := sliceBounds(len(rs), lo, hi)

@@ -93,6 +93,14 @@ Chưa làm: gán vào danh sách, tạo mảng mới trong hàm, chuỗi, từ �
 | tính số pi, 100 triệu bước | 181 ms | 157 ms | 103 ms |
 | lọc âm thanh biquad, 60 giây nổi | 37 ms | 27 ms | 17 ms |
 
+**13. Viết lại lõi, bước 1: danh sách số lưu thẳng số (đã làm).** Danh sách chỉ gồm số nguyên (hoặc chỉ gồm số thực) giờ lưu thẳng dãy số, không bọc mỗi số thành một ô nhớ riêng; gặp phần tử khác loại thì tự chuyển sang cách lưu chung, chương trình không thấy khác gì. Mã máy đọc, ghi, `thêm` phần tử thẳng vào dãy số. Vòng lặp `lặp ... từ ... đến` chạy nhiều lần giờ được dịch riêng ra mã máy kể cả khi cả hàm không dịch được (hàm có tạo danh sách, gọi `sắp_xếp`, `in`...). `sắp_xếp` danh sách số nguyên dùng sắp xếp theo cơ số; `dải`, `đảo`, `tổng`, `lớn_nhất`, `nhỏ_nhất`, `chứa`, so sánh bằng làm thẳng trên dãy số. Cùng máy, lần nhanh nhất trong 7 lần chạy (`vi_du/do_toc_do_chung.viet`):
+
+| Bài | VietLang 1.7 | Bây giờ | Rust |
+|---|---|---|---|
+| danh sách 1 triệu số: thêm, cộng, sắp xếp | 223 ms | 16 ms | 22 ms |
+
+Chuỗi, đối tượng, từ điển là các bước tiếp theo.
+
 ## Vì sao không làm "quyền sở hữu và mượn" giống hệt Rust
 
 Đây là phần khó học nhất của Rust. Rust cần nó vì Rust không có bộ dọn rác. VietLang đã an toàn bộ nhớ nhờ bộ dọn rác, nên thêm phần này chỉ làm ngôn ngữ khó hơn mà không an toàn hơn. Thay vào đó VietLang lấy phần có ích cho người viết mã: biến `hằng` (giai đoạn 2) và luật an toàn giữa các luồng (giai đoạn 6).
