@@ -231,7 +231,7 @@ func installBuiltins(it *Interp) {
 		if l.kieu != nil {
 			it.kiemPhanTu(l, a[1])
 		}
-		l.items = append(l.items, a[1])
+		l.them(a[1])
 		return nil
 	})
 	reg("chèn", 3, 3, func(it *Interp, a []Value) Value {
