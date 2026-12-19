@@ -836,6 +836,9 @@ func (p *jitPT) ganChac(h *jitHam) bool {
 	return ok
 }
 
+// jitOToiDa: số ô nhớ (biến cục bộ, ô ẩn của vòng lặp) nhiều nhất của một hàm được dịch.
+const jitOToiDa = 4096
+
 // xepO: đặt ô nhớ cho biến cục bộ và ô ẩn của vòng lặp.
 func (p *jitPT) xepO(h *jitHam) {
 	h.o = map[string]int{}

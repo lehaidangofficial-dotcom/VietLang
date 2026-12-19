@@ -394,9 +394,6 @@ func (g *jitSinh) chonThanhGhi(h *jitHam) []int {
 	return chia(false, jitRegBien)
 }
 
-// jitOToiDa: số ô nhớ (biến cục bộ, ô ẩn của vòng lặp) nhiều nhất của một hàm được dịch.
-const jitOToiDa = 4096
-
 // jitRegX: xmm giữ biến số thực (Windows: phải giữ nguyên cho nơi gọi, đã lưu ở cửa vào).
 var jitRegX = []int{6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
 
