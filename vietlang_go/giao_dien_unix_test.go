@@ -36,12 +36,23 @@ func chayGiaoDienThu(t *testing.T, env ...string) {
 	cmd := exec.CommandContext(ctx, os.Args[0])
 	cmd.Env = append(append(os.Environ(), env...), "VIETLANG_THU_CHAY="+filepath.Join("..", "tests", "t6_giaodien.viet"),
 		"VIETLANG_THU_DOI_SO="+anh)
-	out, err := cmd.CombinedOutput()
-	if strings.Contains(string(out), "Không mở được giao diện cửa sổ") {
-		t.Skipf("máy không mở được giao diện: %s", out)
+	var loiRa strings.Builder
+	cmd.Stderr = &loiRa
+	out, err := cmd.Output()
+	if strings.Contains(string(out)+loiRa.String(), "Không mở được giao diện cửa sổ") {
+		if os.Getenv("CI") != "" {
+			// máy CI có màn hình (Xvfb hoặc phiên đồ họa của macOS): phải mở được
+			t.Fatalf("máy CI không mở được giao diện: %s%s", out, loiRa.String())
+		}
+		t.Skipf("máy không mở được giao diện: %s%s", out, loiRa.String())
 	}
 	if err != nil {
-		t.Fatalf("chạy lỗi: %v\n%s", err, out)
+		t.Fatalf("chạy lỗi: %v\n%s%s", err, out, loiRa.String())
+	}
+	// thư viện đồ họa có thể ghi cảnh báo riêng của nó ra stderr (vd GTK không thấy dịch vụ
+	// trợ năng trên máy không có phiên đồ họa thật); chỉ so phần chương trình in ra
+	if loiRa.Len() > 0 {
+		t.Logf("stderr: %s", loiRa.String())
 	}
 	can, _ := os.ReadFile(filepath.Join("..", "tests", "t6_giaodien.expected"))
 	if string(out) != string(can) {

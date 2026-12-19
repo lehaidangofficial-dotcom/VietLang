@@ -28,5 +28,6 @@ func TestGiaiDoan16GiaoDienLinux(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	chayGiaoDienThu(t, "DISPLAY="+man, "WAYLAND_DISPLAY=")
+	// NO_AT_BRIDGE: màn hình ảo không có dịch vụ trợ năng, khỏi để GTK đi tìm
+	chayGiaoDienThu(t, "DISPLAY="+man, "WAYLAND_DISPLAY=", "NO_AT_BRIDGE=1")
 }
