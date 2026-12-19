@@ -99,7 +99,16 @@ Chưa làm: gán vào danh sách, tạo mảng mới trong hàm, chuỗi, từ �
 |---|---|---|---|
 | danh sách 1 triệu số: thêm, cộng, sắp xếp | 223 ms | 16 ms | 22 ms |
 
-Chuỗi, đối tượng, từ điển là các bước tiếp theo.
+**14. Viết lại lõi, bước 2: chuỗi (đã làm).** `s[i]`, `s[a:b]`, `độ_dài(s)` không còn đếm lại từ đầu chuỗi mỗi lần (chuỗi ASCII đọc thẳng theo byte, chuỗi có dấu nhớ mốc mỗi 64 ký tự); `s = s + x` lặp nhiều lần ghi tiếp vào chỗ trống sau chuỗi thay vì chép lại cả chuỗi; chuỗi ngắn và phần đầu chuỗi cấp theo lô; `nối` chép một lần; danh sách được `thêm` ở mỗi lần lặp được cấp sẵn chỗ. Cùng máy, lần nhanh nhất:
+
+| Bài | VietLang 1.7 | Bây giờ | Rust |
+|---|---|---|---|
+| tạo 1 triệu chuỗi số rồi nối (`do_toc_do_chung`) | 174 ms | 118 ms | 57 ms |
+| từ điển 1 triệu lần với khóa chuỗi | 259 ms | 207 ms | 52 ms |
+| đi qua chuỗi 200 nghìn ký tự bằng chỉ số | 24 233 ms | 18 ms | |
+| `s = s + x` 200 nghìn lần | 6 142 ms | 22 ms | |
+
+Đối tượng, từ điển là các bước tiếp theo.
 
 ## Vì sao không làm "quyền sở hữu và mượn" giống hệt Rust
 

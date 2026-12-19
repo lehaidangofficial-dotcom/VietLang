@@ -208,7 +208,15 @@ func installBuiltins(it *Interp) {
 		it.bfail("Không thể đổi %s thành số", it.toRepr(x))
 		return nil
 	})
-	reg("chuỗi", 1, 1, func(it *Interp, a []Value) Value { return it.toStr(a[0]) })
+	reg("chuỗi", 1, 1, func(it *Interp, a []Value) Value {
+		switch x := a[0].(type) {
+		case int64:
+			return it.chuoiSo(x)
+		case string:
+			return a[0]
+		}
+		return it.boxStr(it.toStr(a[0]))
+	})
 	reg("loại", 1, 1, func(it *Interp, a []Value) Value { return loai(a[0]) })
 
 	// --- danh sách / chuỗi / từ điển ---
@@ -217,7 +225,7 @@ func installBuiltins(it *Interp) {
 		case *List:
 			return int64(x.dai())
 		case string:
-			return int64(runeLen(x))
+			return int64(it.chiMuc(x).dem)
 		case *Dict:
 			return int64(x.size())
 		case extIndexable:
@@ -553,9 +561,32 @@ func installBuiltins(it *Interp) {
 		if len(a) > 1 {
 			sep = it.needStr(a[1], "nối")
 		}
-		parts := make([]string, len(l.ds()))
-		for i, x := range l.ds() {
-			parts[i] = it.toStr(x)
+		if l.loai() == lkChung {
+			// toàn chuỗi: tính độ dài rồi chép một lần, không tạo mảng trung gian
+			n, toanChuoi := len(sep)*max(len(l.vals)-1, 0), true
+			for _, x := range l.vals {
+				s, ok := x.(string)
+				if !ok {
+					toanChuoi = false
+					break
+				}
+				n += len(s)
+			}
+			if toanChuoi {
+				var b strings.Builder
+				b.Grow(n)
+				for i, x := range l.vals {
+					if i > 0 {
+						b.WriteString(sep)
+					}
+					b.WriteString(x.(string))
+				}
+				return b.String()
+			}
+		}
+		parts := make([]string, l.dai())
+		for i := range parts {
+			parts[i] = it.toStr(l.lay(i, nil))
 		}
 		return strings.Join(parts, sep)
 	})

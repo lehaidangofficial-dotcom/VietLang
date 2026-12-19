@@ -906,6 +906,12 @@ ghi_wav("giong_hat_to.wav", d, "nguyên24")
 - Vòng lặp `lặp v từ a đến b` có từ 64 lần lặp trở lên được dịch riêng ra mã máy nếu thân vòng lặp chỉ có những câu lệnh mã máy làm được, kể cả khi cả hàm không dịch được. Chạy xong, các biến vòng lặp đã gán được ghi lại vào chương trình; gặp trường hợp hiếm (tràn số, chỉ số ngoài phạm vi, phần tử khác loại...) thì mảng, danh sách được trả về như cũ và bộ thông dịch chạy lại cả vòng lặp. Vòng lặp có `trả về` thì không dịch riêng.
 - `sắp_xếp` danh sách số nguyên dùng sắp xếp theo cơ số; `dải`, `đảo`, `tổng`, `lớn_nhất`, `nhỏ_nhất`, `chứa` và phép so sánh `==` làm thẳng trên dãy số.
 
+### 13.19 Chuỗi nhanh hơn (mới, giai đoạn 14)
+
+- `s[i]`, `s[a:b]`, `độ_dài(s)` không đếm lại từ đầu chuỗi mỗi lần: đi qua một chuỗi dài bằng chỉ số giờ tốn thời gian tỉ lệ với độ dài chuỗi (trước đây theo bình phương). Kết quả, lỗi chỉ số giữ nguyên.
+- `s = s + x` lặp nhiều lần không chép lại cả chuỗi mỗi lần. Chuỗi cũ vẫn giữ nguyên giá trị.
+- `nối` danh sách chuỗi chép một lần; danh sách được `thêm` ở mỗi lần lặp của `lặp ... từ ... đến` được cấp sẵn chỗ.
+
 ## 14. Những thứ VietLang **chưa** có
 
 Khối lệnh không dùng `{}`. `++` / `--` chỉ dùng làm câu lệnh riêng, không dùng bên trong biểu thức (`a = b++` là lỗi).

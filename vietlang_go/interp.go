@@ -22,6 +22,7 @@ const (
 const maxCallDepth = 10000
 
 type Interp struct {
+	cmc chiMucChuoi // giai đoạn 14: thông tin chỉ số của chuỗi vừa dùng (chuoi_nhanh.go)
 	// giai đoạn 4: chế độ --kiem-thu và các khối kiểm_thử đã gặp
 	cheDoKiemThu  bool
 	dsKiemThu     []*kiemThuCa
@@ -308,13 +309,25 @@ func (it *Interp) execFor(s *For, env *Env) int {
 		if bi, ok := b.(int64); ok {
 			if si, ok := st.(int64); ok && abs64(ai) < 1<<60 && abs64(bi) < 1<<60 && abs64(si) < 1<<60 {
 				// vòng lặp nhiều lần lặp: thử dịch riêng ra mã máy (jit_vong.go)
-				if soLan := soLanLap(ai, bi, si); soLan >= jitVongToiThieu && it.thuJitVong(s, env, soLan) {
+				soLan := soLanLap(ai, bi, si)
+				if soLan >= jitVongToiThieu && it.thuJitVong(s, env, soLan) {
 					return ctlNone
 				}
+				// danh sách được thêm phần tử ở mỗi lần lặp: sau lần lặp đầu (đã biết loại
+				// phần tử) cấp sẵn chỗ cho các lần còn lại
+				choSan := soLan >= 1024 && len(s.themMoi) > 0
 				for i := ai; (si > 0 && i <= bi) || (si < 0 && i >= bi); i += si {
 					it.checkStop(s.line)
 					env.setLocal(s.vs, it.boxInt(i))
 					c := it.execBlock(s.body, env)
+					if choSan {
+						choSan = false
+						for _, sym := range s.themMoi {
+							if l, ok := env.lookupVal(sym).(*List); ok {
+								l.choSan(int(min(soLan-1, 1<<22)))
+							}
+						}
+					}
 					if c == ctlBreak {
 						break
 					}
@@ -846,10 +859,16 @@ func (it *Interp) binop(op int, a, b Value, line int) Value {
 		}
 		it.fail(line, "Không thể so sánh %s với %s bằng '%s'", loai(a), loai(b), opNames[op])
 	case opAdd:
-		_, as := a.(string)
-		_, bs := b.(string)
+		x, as := a.(string)
+		y, bs := b.(string)
 		if as || bs {
-			return it.toStr(a) + it.toStr(b)
+			if !as {
+				x = it.toStr(a)
+			}
+			if !bs {
+				y = it.toStr(b)
+			}
+			return it.noiChuoi(x, y)
 		}
 		if isNum(a) && isNum(b) {
 			return it.numOp(op, a, b, line)
@@ -1197,12 +1216,16 @@ func (it *Interp) getIndex(obj, idx Value, line int) Value {
 		return o.lay(i, &it.hopSo)
 	case string:
 		i := it.toIndex(idx, line)
-		n := runeLen(o)
+		c := it.chiMuc(o)
+		n := c.dem
 		if i < 0 {
 			i += n
 		}
 		if i < 0 || i >= n {
 			it.fail(line, "Chỉ số %s nằm ngoài phạm vi (độ dài là %d, chỉ số từ 0 đến %d)", it.toStr(idx), n, n-1)
+		}
+		if c.dung {
+			return it.boxStr(c.kyTu(o, i))
 		}
 		return runeAt(o, i)
 	case *Dict:
