@@ -2,7 +2,7 @@
 
 **Ngôn ngữ lập trình dùng từ khóa tiếng Việt.** Tác giả: **Lê Hải Đăng**.
 
-**Phiên bản mới nhất: 1.7** (19/12/2026). Tải ở mục [Releases](https://github.com/lehaidangofficial-dotcom/VietLang/releases).
+**Phiên bản mới nhất: 1.8** (19/12/2026). Tải ở mục [Releases](https://github.com/lehaidangofficial-dotcom/VietLang/releases).
 
 ```
 đặt tên = "Việt"
@@ -117,7 +117,7 @@ go build -trimpath -ldflags="-s -w" -o vietlang.exe .
 | Trình gỡ lỗi từng bước | Có |
 | Quản lý gói (`--goi cai/ds/go`) | Có, chỉ qua https, kiểm mã băm khi nạp (chưa có kho gói chung) |
 | Tô màu cú pháp cho VS Code | Có (`cong_cu/vscode-vietlang`) |
-| Dịch ra mã máy | **Một phần**: hàm tính toán số (từ 1.5, số thực nằm trong thanh ghi số thực từ 1.7) và hàm đọc, ghi `mảng_số`, đọc danh sách số (từ 1.6) được dịch ra mã máy lúc chạy trên Windows / Linux 64 bit; chuỗi, lớp vẫn chạy bằng bộ thông dịch |
+| Dịch ra mã máy | **Một phần**: hàm tính toán số (từ 1.5, số thực nằm trong thanh ghi số thực từ 1.7), hàm đọc, ghi `mảng_số` (từ 1.6), danh sách số và vòng lặp nóng trong mọi hàm (từ 1.8) được dịch ra mã máy lúc chạy trên Windows / Linux 64 bit; chuỗi, lớp vẫn chạy bằng bộ thông dịch |
 | Đối tượng, từ điển chạy nhanh hơn | Có từ 1.6 |
 | Âm thanh: đọc, ghi WAV (8 đến 32 bit, số thực, trên 4 GB), phát ra loa | Có từ 1.7 (phát ra loa: Windows, Linux) |
 
