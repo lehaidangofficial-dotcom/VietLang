@@ -530,7 +530,7 @@ Các hàm (dùng kiểu `x.hàm(...)` hoặc `hàm(x, ...)`):
 | `hẹn_giờ(cửa_sổ, mili_giây, hàm, lặp_lại=sai)` `hủy_hẹn_giờ(cửa_sổ, mã)` | hẹn giờ chạy hàm |
 | `hộp_thoại(nội_dung, tiêu_đề)` `hỏi_có_không(câu_hỏi)` → đúng/sai | hộp thông báo |
 | `đóng_cửa_sổ(x)` `chạy_giao_diện()` `chụp_cửa_sổ(cửa_sổ, "ảnh.png")` | đóng, chạy ngay (không đợi hết chương trình), chụp ảnh |
-| `phát_âm_thanh("file.wav", lặp=sai)` `dừng_âm_thanh()` | phát âm thanh .wav |
+| `phát_âm_thanh("file.wav", lặp=sai)` `dừng_âm_thanh()` | phát âm thanh .wav (chạy nền, chỉ Windows); đọc, ghi, xử lý và phát mẫu âm thanh: mục 13.17 |
 | `cửa_sổ(tiêu_đề, rộng, cao)` `nút(cửa_sổ, chữ, x, y, rộng, cao)` `nhãn_chữ(...)` `ô_nhập(...)` | tạo bằng hàm (`cửa_sổ` có thể là `rỗng`) |
 
 - Ô nhập cao từ 60 trở lên thì gõ được nhiều dòng.
@@ -859,6 +859,45 @@ Chưa dịch: gán vào danh sách (`ds[i] = x`), tạo mảng hay danh sách m�
 | đếm tần suất 10 triệu số, mảng `nguyên32` | 1689 ms | 72 ms | 11 ms |
 
 Vậy mã làm việc với mảng số nhanh hơn trước 10 đến 70 lần, chậm hơn Rust khoảng 2 đến 7 lần.
+
+### 13.17 Âm thanh: đọc, ghi WAV, phát mẫu (mới, giai đoạn 11)
+
+Mẫu âm thanh nằm trong `mảng_số` kiểu `thực32` (hoặc `thực64`), mỗi kênh một mảng, giá trị từ -1 đến 1. Hàm xử lý âm thanh viết bằng vòng lặp trên các mảng này được dịch ra mã máy (mục 13.16) nên chạy nhanh gần Rust.
+
+| Hàm | Làm gì |
+|---|---|
+| `đọc_wav(đường_dẫn)` | đọc file WAV, trả về từ điển `{"tần_số_mẫu", "số_kênh", "số_mẫu", "định_dạng", "thời_lượng", "kênh"}`; `"kênh"` là danh sách mảng_số `thực32`. `đọc_wav(đường_dẫn, "thực64")` trả về mảng `thực64` |
+| `thông_tin_wav(đường_dẫn)` | như `đọc_wav` nhưng không đọc mẫu (không có `"kênh"`), dùng để xem nhanh file lớn |
+| `ghi_wav(đường_dẫn, kênh, tần_số_mẫu, định_dạng)` | ghi file WAV. `kênh` là một mảng_số (một kênh) hoặc danh sách mảng_số dài bằng nhau. `định_dạng`: `"nguyên8"`, `"nguyên16"` (mặc định), `"nguyên24"`, `"nguyên32"`, `"thực32"`, `"thực64"` |
+| `ghi_wav(đường_dẫn, từ_điển, định_dạng)` | ghi lại kết quả của `đọc_wav` (lấy `kênh`, `tần_số_mẫu`, `định_dạng` trong từ điển; `định_dạng` truyền vào thì dùng định dạng đó) |
+| `phát_mẫu(kênh, tần_số_mẫu)` | phát ra loa, chờ phát xong; Ctrl+C dừng được. Có trên Windows và Linux (cần ALSA, thường có sẵn) |
+
+```
+đặt d = đọc_wav("giong_hat.wav")
+lặp mỗi k trong d["kênh"] làm
+    tang_am_luong(k, 1.5)        # hàm viết bằng VietLang, chạy bằng mã máy
+hết
+ghi_wav("giong_hat_to.wav", d, "nguyên24")
+```
+
+- Đọc được PCM 8, 16, 24, 32 bit, số thực 32, 64 bit, định dạng mở rộng (WAVE_FORMAT_EXTENSIBLE), file trên 4 GB dạng RF64 / BW64, bỏ qua các khối lạ (LIST, bext...). File bị cắt cụt (ví dụ máy thu âm tắt đột ngột) vẫn đọc được phần còn lại.
+- Ghi số nguyên: giá trị ngoài -1..1 bị cắt ở hai đầu, làm tròn gần nhất; đọc rồi ghi lại cùng định dạng giữ nguyên từng mẫu. Dữ liệu trên 4 GB tự ghi dạng RF64. Số nguyên trên 16 bit hoặc trên 2 kênh thì ghi dạng mở rộng như Windows khuyên dùng.
+- Lỗi báo bằng tiếng Việt: file không phải WAV, định dạng nén chưa hỗ trợ (MP3, ADPCM...), kênh dài không bằng nhau, định dạng ghi không có...
+- Chế độ an toàn (`--an-toan`): `ghi_wav` bị chặn; `đọc_wav`, `thông_tin_wav` chỉ đọc file trong thư mục chương trình.
+- Chưa có: phát âm thanh trên macOS, thu âm, ASIO.
+
+Đo bằng `vi_du/do_toc_do_am_thanh.viet` (60 giây âm thanh nổi 48 kHz; bản Rust tương ứng: `cong_cu/do_toc_do/do_toc_do_am_thanh.rs`, dịch bằng `rustc -O`, chỉ dùng thư viện chuẩn), lần nhanh nhất trong 3 lần chạy:
+
+| Bước | VietLang | Rust | VietLang `--khong-jit` |
+|---|---|---|---|
+| tạo sóng (hai kênh) | 39 ms | 16 ms | 1322 ms |
+| ghi WAV 24 bit | 37 ms | 22 ms | |
+| đọc WAV | 21 ms | 25 ms | |
+| lọc thấp qua (biquad, hai kênh) | 32 ms | 13 ms | 1621 ms |
+| nén mềm (hai kênh) | 17 ms | 4 ms | 885 ms |
+| ghi WAV số thực | 9 ms | 9 ms | |
+
+Đọc, ghi file nhanh ngang Rust; hàm xử lý mẫu chậm hơn Rust 2 đến 4 lần (Rust dùng lệnh SIMD xử lý nhiều mẫu một lúc) và nhanh hơn chạy bằng bộ thông dịch 40 đến 50 lần.
 
 ## 14. Những thứ VietLang **chưa** có
 

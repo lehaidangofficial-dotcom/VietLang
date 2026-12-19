@@ -18,6 +18,11 @@ func jitCapVung(n int) []byte {
 	return b
 }
 
+// jitBoVung: trả vùng nhớ cấp bằng jitCapVung cho hệ điều hành.
+func jitBoVung(b []byte) {
+	syscall.Munmap(b)
+}
+
 // jitTaoMa: chép mã vào vùng nhớ mới rồi chuyển vùng đó sang chỉ đọc + chạy được.
 func jitTaoMa(ma []byte) *jitMa {
 	b := jitCapVung(len(ma))

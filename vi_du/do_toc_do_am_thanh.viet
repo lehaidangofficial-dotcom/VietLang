@@ -1,0 +1,92 @@
+# Đo tốc độ xử lý âm thanh: 60 giây âm thanh nổi 48 kHz (2,88 triệu mẫu mỗi kênh).
+# Tạo sóng, ghi WAV 24 bit, đọc lại, lọc thấp qua (biquad), tăng âm lượng và nén mềm,
+# ghi WAV số thực. Bản Rust tương ứng: cong_cu/do_toc_do/do_toc_do_am_thanh.rs
+# Chạy: vietlang vi_du/do_toc_do_am_thanh.viet
+hàm tao_song(a, n, h1, h2, bien_do)
+    # dao động hai tần số bằng công thức truy hồi y[n] = 2 cos(w) y[n-1] - y[n-2]
+    đặt y1 = 0.0
+    đặt y2 = -sin_w1
+    đặt z1 = 0.0
+    đặt z2 = -sin_w2
+    lặp i từ 0 đến n - 1 làm
+        đặt y = h1 * y1 - y2
+        y2 = y1
+        y1 = y
+        đặt z = h2 * z1 - z2
+        z2 = z1
+        z1 = z
+        a[i] = bien_do * (0.8 * y + 0.2 * z)
+    hết
+    trả về n
+hết
+hàm loc_bac2(a, b0, b1, b2, a1, a2)
+    đặt x1 = 0.0
+    đặt x2 = 0.0
+    đặt y1 = 0.0
+    đặt y2 = 0.0
+    lặp i từ 0 đến độ_dài(a) - 1 làm
+        đặt x = a[i]
+        đặt y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2 = x1
+        x1 = x
+        y2 = y1
+        y1 = y
+        a[i] = y
+    hết
+    trả về độ_dài(a)
+hết
+hàm nen_mem(a, tang)
+    lặp i từ 0 đến độ_dài(a) - 1 làm
+        đặt x = a[i] * tang
+        a[i] = x / (1 + tuyệt_đối(x))
+    hết
+    trả về độ_dài(a)
+hết
+hàm đo(ten, t)
+    in(ten, "ms:", làm_tròn((thời_gian() - t) * 1000))
+hết
+
+đặt tan_so = 48000
+đặt n = tan_so * 60
+đặt w1 = 2 * pi * 440 / tan_so
+đặt w2 = 2 * pi * 3000 / tan_so
+đặt sin_w1 = sin(w1)
+đặt sin_w2 = sin(w2)
+đặt trai = mảng_số("thực32", n)
+đặt phai = mảng_số("thực32", n)
+đặt tep = "do_toc_do_am_thanh_tam.wav"
+
+đặt t = thời_gian()
+tao_song(trai, n, 2 * cos(w1), 2 * cos(w2), 0.5)
+tao_song(phai, n, 2 * cos(w1), 2 * cos(w2), 0.4)
+đo("tạo sóng", t)
+
+t = thời_gian()
+ghi_wav(tep, [trai, phai], tan_so, "nguyên24")
+đo("ghi WAV 24 bit", t)
+
+t = thời_gian()
+đặt d = đọc_wav(tep)
+đo("đọc WAV", t)
+
+# hệ số lọc thấp qua 2 kHz, Q = 0,707 (công thức Audio EQ Cookbook)
+đặt w0 = 2 * pi * 2000 / tan_so
+đặt al = sin(w0) / (2 * 0.707)
+đặt c = cos(w0)
+đặt a0 = 1 + al
+t = thời_gian()
+lặp mỗi k trong d["kênh"] làm
+    loc_bac2(k, (1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0, -2 * c / a0, (1 - al) / a0)
+hết
+đo("lọc thấp qua", t)
+
+t = thời_gian()
+lặp mỗi k trong d["kênh"] làm
+    nen_mem(k, 3.0)
+hết
+đo("nén mềm", t)
+
+t = thời_gian()
+ghi_wav(tep, d, "thực32")
+đo("ghi WAV số thực", t)
+xóa_file(tep)

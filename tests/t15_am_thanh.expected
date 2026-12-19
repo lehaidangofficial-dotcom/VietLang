@@ -1,0 +1,11 @@
+nguyên8 2 100 nguyên8 -1 -0.5 0.9766
+nguyên16 2 100 nguyên16 -1 -0.5 0.98
+nguyên24 2 100 nguyên24 -1 -0.5 0.98
+nguyên32 2 100 nguyên32 -1 -0.5 0.98
+thực32 2 100 thực32 -1 -0.5 0.98
+thực64 2 100 thực64 -1 -0.5 0.98
+{"tần_số_mẫu": 44100, "số_kênh": 2, "số_mẫu": 100, "định_dạng": "thực64", "thời_lượng": 0.00226757369614512}
+nguyên16
+{"tần_số_mẫu": 8000, "số_kênh": 1, "số_mẫu": 100, "định_dạng": "nguyên16", "thời_lượng": 0.0125}
+'ghi_wav': các kênh phải dài bằng nhau (kênh 1 có 100 mẫu, kênh 2 có 3 mẫu)
+'đọc_wav': không tìm thấy file 'tests/_t15.wav'

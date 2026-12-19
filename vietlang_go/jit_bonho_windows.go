@@ -13,6 +13,7 @@ var (
 	jitK32             = syscall.NewLazyDLL("kernel32.dll")
 	procVirtualAlloc   = jitK32.NewProc("VirtualAlloc")
 	procVirtualProtect = jitK32.NewProc("VirtualProtect")
+	procVirtualFree    = jitK32.NewProc("VirtualFree")
 )
 
 // jitCapVung: cấp vùng nhớ đọc/ghi ngoài bộ nhớ của Go (không bị dời, không bị thu gom).
@@ -24,6 +25,12 @@ func jitCapVung(n int) []byte {
 	}
 	// đổi số nguyên thành con trỏ (vùng nhớ của hệ điều hành, Go không quản lý)
 	return unsafe.Slice(*(**byte)(unsafe.Pointer(&p)), n)
+}
+
+// jitBoVung: trả vùng nhớ cấp bằng jitCapVung cho hệ điều hành.
+func jitBoVung(b []byte) {
+	const memRelease = 0x8000
+	procVirtualFree.Call(uintptr(unsafe.Pointer(&b[0])), 0, memRelease)
 }
 
 func jitTaoMa(ma []byte) *jitMa {
