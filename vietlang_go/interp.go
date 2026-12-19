@@ -915,11 +915,12 @@ func (it *Interp) repeat(v Value, n int64, line int) (Value, bool) {
 		if int64(len(x.ds()))*min64(n, 1<<40) > 10000000 && n > 0 {
 			it.fail(line, "Kết quả quá lớn")
 		}
-		if n > 10000000 {
-			n = 0 // chỉ xảy ra khi danh sách rỗng: kết quả vẫn rỗng
+		lan := 0 // n lớn hơn 10 triệu chỉ xảy ra khi danh sách rỗng: kết quả vẫn rỗng
+		if n > 0 && n <= 10000000 {
+			lan = int(n)
 		}
-		items := make([]Value, 0, len(x.ds())*int(n))
-		for i := int64(0); i < n; i++ {
+		items := make([]Value, 0, len(x.ds())*lan)
+		for i := 0; i < lan; i++ {
 			items = append(items, x.ds()...)
 		}
 		return &List{vals: items}, true
