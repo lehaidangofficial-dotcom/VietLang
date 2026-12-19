@@ -20,6 +20,10 @@ package main
 // Đọc a[i] kiểm tra chỉ số (âm thì đếm từ cuối, ngoài phạm vi thì chạy lại); đọc phần tử
 // danh sách kiểm tra từ kiểu của Value. Ghi a[i] (chỉ mảng_số) lưu địa chỉ và giá trị cũ
 // vào nhật ký trước (bản mã 'nhatKy'), nhật ký đầy thì báo trạng thái 2.
+//
+// Giai đoạn 12: biến số thực được giữ trong xmm6..xmm15 (mỗi hàm tự lưu, trả lại các xmm
+// mình dùng; cửa vào lưu cả mười thanh ghi vì Windows bắt phải giữ nguyên cho nơi gọi),
+// kết quả tạm của biểu thức số thực giữ trong xmm3..xmm5 khi phần còn lại không gọi hàm.
 
 import (
 	"math"
@@ -209,20 +213,65 @@ func (a *jitAsm) cqo()              { a.by(0x48, 0x99) }
 // cờ dừng: cmp dword [r13+0], 0
 func (a *jitAsm) xemDung() { a.by(0x41, 0x83, 0xBD, 0, 0, 0, 0, 0) }
 
-// SSE (chỉ dùng xmm0..xmm3)
-func (a *jitAsm) movqXR(x, r int) { a.by(0x66, rexW(0, r), 0x0F, 0x6E, byte(0xC0|x<<3|r&7)) } // xmm <- r64
-func (a *jitAsm) movqRX(r, x int) { a.by(0x66, rexW(0, r), 0x0F, 0x7E, byte(0xC0|x<<3|r&7)) } // r64 <- xmm
+// SSE. xmm0, xmm1: tính toán; xmm2: nháp (so với 0); xmm3..xmm5: giữ kết quả tạm của
+// biểu thức số thực; xmm6..xmm15: biến số thực (giai đoạn 12).
+
+// xx: lệnh SSE thanh ghi - thanh ghi: [tiền tố] [REX] 0F op modrm (d: đích, s: nguồn).
+func (a *jitAsm) xx(pfx, op byte, d, s int) {
+	if pfx != 0 {
+		a.by(pfx)
+	}
+	if rx := rexXX(false, d, s); rx != 0 {
+		a.by(rx)
+	}
+	a.by(0x0F, op, byte(0xC0|(d&7)<<3|s&7))
+}
+
+// rexXX: byte REX cho lệnh có thanh ghi reg (trường reg) và rm; 0 nếu không cần.
+func rexXX(w bool, reg, rm int) byte {
+	b := byte(0)
+	if w {
+		b |= 8
+	}
+	if reg >= 8 {
+		b |= 4
+	}
+	if rm >= 8 {
+		b |= 1
+	}
+	if b != 0 {
+		b |= 0x40
+	}
+	return b
+}
+
+func (a *jitAsm) movqXR(x, r int) { a.by(0x66, rexXX(true, x, r), 0x0F, 0x6E, byte(0xC0|(x&7)<<3|r&7)) } // xmm <- r64
+func (a *jitAsm) movqRX(r, x int) { a.by(0x66, rexXX(true, x, r), 0x0F, 0x7E, byte(0xC0|(x&7)<<3|r&7)) } // r64 <- xmm
 func (a *jitAsm) cvtsi2sd(x, r int) {
 	a.xorpd(x, x) // cắt phụ thuộc giả vào giá trị cũ của xmm (cvtsi2sd chỉ ghi nửa dưới)
-	a.by(0xF2, rexW(0, r), 0x0F, 0x2A, byte(0xC0|x<<3|r&7))
+	a.by(0xF2, rexXX(true, x, r), 0x0F, 0x2A, byte(0xC0|(x&7)<<3|r&7))
 }
-func (a *jitAsm) sd(op byte, dst, src int) { a.by(0xF2, 0x0F, op, byte(0xC0|dst<<3|src)) } // 58 add 59 mul 5C sub 5E div
-func (a *jitAsm) ucomisd(x, y int)         { a.by(0x66, 0x0F, 0x2E, byte(0xC0|x<<3|y)) }
-func (a *jitAsm) xorpd(x, y int)           { a.by(0x66, 0x0F, 0x57, byte(0xC0|x<<3|y)) }
-func (a *jitAsm) movapd(x, y int)          { a.by(0x66, 0x0F, 0x28, byte(0xC0|x<<3|y)) }
-func (a *jitAsm) pushX0()                  { a.grp1Imm(5, rSP, 8); a.by(0xF2, 0x0F, 0x11, 0x04, 0x24) } // sub rsp,8; movsd [rsp],xmm0
-func (a *jitAsm) popX0()                   { a.by(0xF2, 0x0F, 0x10, 0x04, 0x24); a.grp1Imm(0, rSP, 8) } // movsd xmm0,[rsp]; add rsp,8
-func (a *jitAsm) movzxAL()                 { a.by(0x0F, 0xB6, 0xC0) }
+func (a *jitAsm) sd(op byte, dst, src int) { a.xx(0xF2, op, dst, src) } // 58 add 59 mul 5C sub 5E div
+func (a *jitAsm) ucomisd(x, y int)         { a.xx(0x66, 0x2E, x, y) }
+func (a *jitAsm) xorpd(x, y int)           { a.xx(0x66, 0x57, x, y) }
+func (a *jitAsm) movapd(x, y int)          { a.xx(0x66, 0x28, x, y) }
+
+// xmem: lệnh SSE thanh ghi - ô nhớ [base+disp]: [tiền tố] [REX] 0F op modrm disp32.
+func (a *jitAsm) xmem(pfx, op byte, x, base int, disp int32) {
+	a.by(pfx)
+	if rx := rexXX(false, x, base); rx != 0 {
+		a.by(rx)
+	}
+	a.by(0x0F, op)
+	a.mem(x, base, disp)
+}
+func (a *jitAsm) napSD(x, base int, disp int32)     { a.xmem(0xF2, 0x10, x, base, disp) }                        // movsd x, [m]
+func (a *jitAsm) luuSD(base int, disp int32, x int) { a.xmem(0xF2, 0x11, x, base, disp) }                        // movsd [m], x
+func (a *jitAsm) napDQ(x, base int, disp int32)     { a.xmem(0xF3, 0x6F, x, base, disp) }                        // movdqu x, [m]
+func (a *jitAsm) luuDQ(base int, disp int32, x int) { a.xmem(0xF3, 0x7F, x, base, disp) }                        // movdqu [m], x
+func (a *jitAsm) pushX0()                           { a.grp1Imm(5, rSP, 8); a.by(0xF2, 0x0F, 0x11, 0x04, 0x24) } // sub rsp,8; movsd [rsp],xmm0
+func (a *jitAsm) popX0()                            { a.by(0xF2, 0x0F, 0x10, 0x04, 0x24); a.grp1Imm(0, rSP, 8) } // movsd xmm0,[rsp]; add rsp,8
+func (a *jitAsm) movzxAL()                          { a.by(0x0F, 0xB6, 0xC0) }
 
 // ---------------------------------------------------------------- sinh mã
 
@@ -236,6 +285,8 @@ type jitSinh struct {
 	lap      [][2]int
 	sau, max int   // số lần push đang treo / lớn nhất
 	reg      []int // ô nhớ i nằm trong thanh ghi reg[i] (-1: nằm trong khung)
+	regX     []int // ô nhớ i (số thực) nằm trong xmm regX[i] (-1: không)
+	tamX     int   // số kết quả tạm số thực đang giữ trong xmm3..xmm5
 	hamSo    int
 	dungCho  [][2]int // chỗ kiểm tra cờ dừng trong vòng lặp: nhãn, số dòng
 	hong     bool
@@ -309,29 +360,45 @@ func (g *jitSinh) chonThanhGhi(h *jitHam) []int {
 		}
 	}
 	khoi(h.body, 1)
-	reg := make([]int, h.soO)
-	for i := range reg {
-		reg[i] = -1
+	// ô nhớ của biến số thực đặt vào xmm, các ô khác vào thanh ghi thường
+	laThuc := make([]bool, h.soO)
+	for ten, i := range h.o {
+		laThuc[i] = h.bienK[ten] == jkThuc
 	}
-	dung := 0
-	for dung < len(jitRegBien) {
-		tot := -1
-		for i, w := range nang {
-			if reg[i] < 0 && w > 0 && (tot < 0 || w > nang[tot]) {
-				tot = i
+	chia := func(muonThuc bool, regs []int) []int {
+		reg := make([]int, h.soO)
+		for i := range reg {
+			reg[i] = -1
+		}
+		dung := 0
+		for dung < len(regs) {
+			tot := -1
+			for i, w := range nang {
+				if laThuc[i] == muonThuc && reg[i] < 0 && w > 0 && (tot < 0 || w > nang[tot]) {
+					tot = i
+				}
 			}
+			if tot < 0 {
+				break
+			}
+			reg[tot] = regs[dung]
+			dung++
 		}
-		if tot < 0 {
-			break
-		}
-		reg[tot] = jitRegBien[dung]
-		dung++
+		return reg
 	}
-	return reg
+	g.regX = chia(true, jitRegX)
+	return chia(false, jitRegBien)
 }
+
+// jitRegX: xmm giữ biến số thực (Windows: phải giữ nguyên cho nơi gọi, đã lưu ở cửa vào).
+var jitRegX = []int{6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
 
 // napO / luuO: đọc / ghi ô nhớ i (trong thanh ghi hoặc trong khung).
 func (g *jitSinh) napO(r, i int) {
+	if q := g.regX[i]; q >= 0 {
+		g.a.movqRX(r, q)
+		return
+	}
 	if q := g.reg[i]; q >= 0 {
 		g.a.rr(0x89, r, q)
 		return
@@ -340,6 +407,10 @@ func (g *jitSinh) napO(r, i int) {
 }
 
 func (g *jitSinh) luuO(i, r int) {
+	if q := g.regX[i]; q >= 0 {
+		g.a.movqXR(q, r)
+		return
+	}
 	if q := g.reg[i]; q >= 0 {
 		g.a.rr(0x89, q, r)
 		return
@@ -372,6 +443,9 @@ func jitDich(u *jitDonVi, nhatKy bool) *jitMa {
 		a.push(r)
 	}
 	a.rr(0x89, r15, jitThanhCtx) // mov r15, ctx
+	for k, x := range jitRegX {
+		a.luuDQ(r15, int32(ctxXmm+16*k), x)
+	}
 	a.luu(r15, ctxRsp, rSP)
 	a.nap(r13, r15, ctxDung)
 	a.nap(r14, r15, ctxTang)
@@ -385,6 +459,9 @@ func jitDich(u *jitDonVi, nhatKy bool) *jitMa {
 	a.movImm(rAX, 0)
 	a.luu(r15, ctxTT, rAX)
 	a.dat(xongNhan)
+	for k, x := range jitRegX {
+		a.napDQ(x, r15, int32(ctxXmm+16*k))
+	}
 	a.nap(rSP, r15, ctxRsp)
 	for _, r := range []int{r15, r14, r13, r12, rDI, rSI, rBP, rBX} {
 		a.pop(r)
@@ -413,29 +490,38 @@ func jitDich(u *jitDonVi, nhatKy bool) *jitMa {
 
 func (g *jitSinh) ham(i int, h *jitHam) {
 	a := g.a
-	g.h, g.sau, g.max, g.lap, g.hamSo, g.dungCho = h, 0, 0, nil, i, nil
+	g.h, g.sau, g.max, g.lap, g.hamSo, g.dungCho, g.tamX = h, 0, 0, nil, i, nil, 0
 	g.cuoi = a.nhanMoi()
 	n := len(h.params)
 	g.reg = g.chonThanhGhi(h)
-	var dungReg []int // thanh ghi hàm này dùng (phải lưu lại)
-	for _, q := range g.reg {
+	var dungReg, dungX []int // thanh ghi, xmm hàm này dùng (phải lưu lại)
+	for i, q := range g.reg {
 		if q >= 0 {
 			dungReg = append(dungReg, q)
+		}
+		if x := g.regX[i]; x >= 0 {
+			dungX = append(dungX, x)
 		}
 	}
 	luuReg := func(j int) int32 { return int32(-8 * (h.soO - n + j + 1)) }
 	a.dat(g.hamNhan[i])
 	a.push(rBP)
 	a.rr(0x89, rBP, rSP)
-	if k := h.soO - n + len(dungReg); k > 0 {
+	if k := h.soO - n + len(dungReg) + len(dungX); k > 0 {
 		a.grp1Imm(5, rSP, int32(8*k))
 	}
 	for j, q := range dungReg {
 		a.luu(rBP, luuReg(j), q)
 	}
+	for j, x := range dungX {
+		a.luuSD(rBP, luuReg(len(dungReg)+j), x)
+	}
 	for j := 0; j < n; j++ {
 		if q := g.reg[j]; q >= 0 {
 			a.nap(q, rBP, g.o(j))
+		}
+		if x := g.regX[j]; x >= 0 {
+			a.napSD(x, rBP, g.o(j))
 		}
 	}
 	a.incdec(1, r14) // dec r14
@@ -457,6 +543,9 @@ func (g *jitSinh) ham(i int, h *jitHam) {
 	a.dat(g.cuoi)
 	for j, q := range dungReg {
 		a.nap(q, rBP, luuReg(j))
+	}
+	for j, x := range dungX {
+		a.napSD(x, rBP, luuReg(len(dungReg)+j))
 	}
 	a.incdec(0, r14)
 	a.rr(0x89, rSP, rBP)
@@ -522,15 +611,13 @@ func (g *jitSinh) cau(s Stmt) {
 	a := g.a
 	switch x := s.(type) {
 	case *Let:
-		g.bt(x.val)
-		g.luuO(g.oSo(x.name), rAX)
+		g.ganBien(g.oSo(x.name), x.val)
 	case *Assign:
 		if ix, ok := x.target.(*Index); ok {
 			g.ganPhanTu(x, ix)
 			return
 		}
-		g.bt(x.val)
-		g.luuO(g.oSo(x.target.(*Var).name), rAX)
+		g.ganBien(g.oSo(x.target.(*Var).name), x.val)
 	case *ExprStmt:
 		if c, ok := x.e.(*Call); ok {
 			g.goi(c)
@@ -571,6 +658,21 @@ func (g *jitSinh) cau(s Stmt) {
 	default:
 		g.hong = true
 	}
+}
+
+// ganBien: gán biểu thức e cho ô nhớ i. Biến số thực nằm trong xmm thì tính thẳng
+// vào xmm, không qua rax.
+func (g *jitSinh) ganBien(i int, e Expr) {
+	if g.hong {
+		return
+	}
+	if x := g.regX[i]; x >= 0 && g.k(e) == jkThuc {
+		g.btX(e)
+		g.a.movapd(x, 0)
+		return
+	}
+	g.bt(e)
+	g.luuO(i, rAX)
 }
 
 // lapTuDen: lặp v từ a đến b (bước s), đúng như execFor (đường nhanh số nguyên 64 bit).
@@ -1020,6 +1122,14 @@ func (g *jitSinh) napX(e Expr, x int) {
 			return
 		}
 	}
+	if v, ok := e.(*Var); ok && g.h.cucBo[v.name] {
+		if q := g.regX[g.oSo(v.name)]; q >= 0 {
+			if q != x {
+				a.movapd(x, q)
+			}
+			return
+		}
+	}
 	g.nap(e, rCX)
 	if g.k(e) == jkNguyen {
 		a.cvtsi2sd(x, rCX)
@@ -1073,6 +1183,16 @@ func (g *jitSinh) haiX(l, r Expr) {
 		g.btX(r)
 		a.movapd(1, 0)
 		g.napX(l, 0)
+	case g.tamX < 3 && !coGoiHam(r):
+		// giữ l trong xmm3..xmm5 trong lúc tính r (r không gọi hàm nên không ai đụng tới)
+		g.btX(l)
+		t := 3 + g.tamX
+		a.movapd(t, 0)
+		g.tamX++
+		g.btX(r)
+		g.tamX--
+		a.movapd(1, 0)
+		a.movapd(0, t)
 	default:
 		g.btX(l)
 		a.pushX0()
@@ -1085,6 +1205,17 @@ func (g *jitSinh) haiX(l, r Expr) {
 		a.popX0()
 		g.sau--
 	}
+}
+
+// coGoiHam: biểu thức có lời gọi hàm (hàm được gọi có thể dùng xmm3..xmm5).
+func coGoiHam(e Expr) bool {
+	co := false
+	duyetCay([]Stmt{&ExprStmt{e: e}}, func(n interface{}) {
+		if _, ok := n.(*Call); ok {
+			co = true
+		}
+	})
+	return co
 }
 
 func (g *jitSinh) phepX(op int) {

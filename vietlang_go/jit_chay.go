@@ -29,6 +29,7 @@ const (
 	ctxTuThuc   = 1928 // từ kiểu của số thực trong một Value
 	ctxNK       = 1936 // nhật ký ghi mảng: chỗ ghi mục tiếp theo
 	ctxNKHet    = 1944 // nhật ký ghi mảng: hết chỗ
+	ctxXmm      = 1952 // giữ xmm6..xmm15 của nơi gọi (10 x 16 byte, tới 2112)
 )
 
 // Trạng thái kết thúc (ctxTT): 0 xong, 1 phải chạy lại bằng bộ thông dịch, 2 nhật ký ghi
