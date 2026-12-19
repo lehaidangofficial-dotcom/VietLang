@@ -21,7 +21,7 @@ var safeRoot string // thư mục được phép đọc (đã giải symlink)
 
 // Hàm bị chặn hoàn toàn ở chế độ an toàn.
 var safeBlocked = []string{
-	"ghi_file", "thêm_vào_file", "ghi_byte", "xóa_file", "tạo_thư_mục",
+	"ghi_file", "thêm_vào_file", "ghi_byte", "ghi_wav", "xóa_file", "tạo_thư_mục",
 	"chạy_lệnh", "biến_môi_trường",
 	"nạp_dll", "gọi_dll", "đọc_chuỗi_con_trỏ",
 	"nạp_thư_viện", "hàm_c", "gọi_lại", "đọc_bộ_nhớ", "ghi_bộ_nhớ", "đọc_cấu_trúc", "địa_chỉ",
@@ -31,7 +31,7 @@ var safeBlocked = []string{
 }
 
 // Hàm chỉ được dùng với đường dẫn nằm trong thư mục chương trình (tham số đầu là đường dẫn).
-var safePathArg = []string{"đọc_file", "đọc_byte", "file_tồn_tại", "danh_sách_file", "phát_âm_thanh"}
+var safePathArg = []string{"đọc_file", "đọc_byte", "file_tồn_tại", "danh_sách_file", "phát_âm_thanh", "đọc_wav", "thông_tin_wav"}
 
 func setSafeRoot(dir string) {
 	if abs, err := filepath.Abs(dir); err == nil {

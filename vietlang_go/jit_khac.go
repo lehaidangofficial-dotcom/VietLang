@@ -9,3 +9,4 @@ const jitCoMay = false
 func jitDich(u *jitDonVi, nhatKy bool) *jitMa { return nil }
 
 func jitCapVung(n int) []byte { return nil }
+func jitBoVung(b []byte)      {}

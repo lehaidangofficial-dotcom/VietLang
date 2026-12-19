@@ -1,0 +1,33 @@
+# Thư viện âm thanh (giai đoạn 11): đọc, ghi WAV
+đặt n = 100
+đặt trai = mảng_số("thực32", n)
+đặt phai = mảng_số("thực32", n)
+lặp i từ 0 đến n - 1 làm
+    trai[i] = (i - 50) / 50
+    phai[i] = -trai[i]
+hết
+đặt tep = "tests/_t15.wav"
+lặp mỗi f trong ["nguyên8", "nguyên16", "nguyên24", "nguyên32", "thực32", "thực64"] làm
+    ghi_wav(tep, [trai, phai], 44100, f)
+    đặt d = đọc_wav(tep)
+    đặt k = d["kênh"]
+    in(f, d["số_kênh"], d["số_mẫu"], d["định_dạng"], làm_tròn(k[0][0], 4), làm_tròn(k[1][75], 4), làm_tròn(k[0][99], 4))
+hết
+in(thông_tin_wav(tep))
+# ghi lại từ kết quả của đọc_wav, đổi định dạng
+ghi_wav(tep, đọc_wav(tep, "thực64"), "nguyên16")
+in(thông_tin_wav(tep)["định_dạng"])
+# một kênh: truyền thẳng mảng_số
+ghi_wav(tep, trai, 8000)
+in(thông_tin_wav(tep))
+xóa_file(tep)
+thử
+    ghi_wav(tep, [trai, mảng_số("thực32", 3)], 8000)
+bắt e
+    in(e)
+hết
+thử
+    đọc_wav(tep)
+bắt e
+    in(e)
+hết

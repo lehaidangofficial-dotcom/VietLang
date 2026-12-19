@@ -84,6 +84,80 @@ func jitTraNK(v []byte) {
 	jitKhoNK.mu.Unlock()
 }
 
+// Bản chụp mảng (khi nhật ký không đủ chỗ): vùng nhớ cấp ngoài bộ nhớ của Go (bộ dọn bộ
+// nhớ không phải để ý tới) và dùng lại giữa các lần chạy, vì cấp vùng mới hàng chục MB mỗi
+// lần gọi hàm rất tốn.
+type jitVungChup struct {
+	b   []byte
+	hdh bool // cấp bằng jitCapVung (phải trả bằng jitBoVung)
+}
+
+var jitKhoChup struct {
+	mu   sync.Mutex
+	ranh []jitVungChup
+	tong int
+}
+
+const jitChupGiuToiDa = 512 << 20 // giữ lại tối đa 512 MB vùng chụp không dùng tới
+
+func jitLayChup(n int) jitVungChup {
+	jitKhoChup.mu.Lock()
+	chon := -1
+	for i, v := range jitKhoChup.ranh {
+		if cap(v.b) >= n && (chon < 0 || cap(v.b) < cap(jitKhoChup.ranh[chon].b)) {
+			chon = i
+		}
+	}
+	if chon >= 0 {
+		v := jitKhoChup.ranh[chon]
+		jitKhoChup.ranh = append(jitKhoChup.ranh[:chon], jitKhoChup.ranh[chon+1:]...)
+		jitKhoChup.tong -= cap(v.b)
+		jitKhoChup.mu.Unlock()
+		v.b = v.b[:n]
+		return v
+	}
+	jitKhoChup.mu.Unlock()
+	co := (n + 1<<20 - 1) &^ (1<<20 - 1) // làm tròn lên 1 MB để dễ dùng lại
+	if b := jitCapVung(co); b != nil {
+		return jitVungChup{b: b[:n], hdh: true}
+	}
+	return jitVungChup{b: make([]byte, n)}
+}
+
+func jitTraChup(v jitVungChup) {
+	jitKhoChup.mu.Lock()
+	if len(jitKhoChup.ranh) < 8 && jitKhoChup.tong+cap(v.b) <= jitChupGiuToiDa {
+		jitKhoChup.ranh = append(jitKhoChup.ranh, v)
+		jitKhoChup.tong += cap(v.b)
+		v.hdh = false
+	}
+	jitKhoChup.mu.Unlock()
+	if v.hdh {
+		jitBoVung(v.b[:cap(v.b)])
+	}
+}
+
+// duLieuByte: dữ liệu của mảng nhìn như dãy byte (cùng vùng nhớ, không chép).
+func (a *NumArray) duLieuByte() []byte {
+	n := a.extLen()
+	if n == 0 {
+		return nil
+	}
+	switch a.kind {
+	case kByte:
+		return a.b[:n]
+	case kInt16:
+		return unsafe.Slice((*byte)(unsafe.Pointer(&a.i16[0])), 2*n)
+	case kInt32:
+		return unsafe.Slice((*byte)(unsafe.Pointer(&a.i32[0])), 4*n)
+	case kInt64:
+		return unsafe.Slice((*byte)(unsafe.Pointer(&a.i64[0])), 8*n)
+	case kFloat32:
+		return unsafe.Slice((*byte)(unsafe.Pointer(&a.f32[0])), 4*n)
+	}
+	return unsafe.Slice((*byte)(unsafe.Pointer(&a.f64[0])), 8*n)
+}
+
 // vungDuLieu: địa chỉ đầu, cuối (byte) và cỡ phần tử của dữ liệu trong mảng.
 func (a *NumArray) vungDuLieu() (dau, cuoi uintptr, co int) {
 	n := a.extLen()
@@ -139,16 +213,6 @@ func traNhatKy(nk []byte, het uint64, mangs []*NumArray) {
 			}
 		}
 	}
-}
-
-// chepLai: chép dữ liệu của mảng b (cùng kiểu, cùng độ dài) vào a.
-func (a *NumArray) chepLai(b *NumArray) {
-	copy(a.b, b.b)
-	copy(a.i16, b.i16)
-	copy(a.i32, b.i32)
-	copy(a.i64, b.i64)
-	copy(a.f32, b.f32)
-	copy(a.f64, b.f64)
 }
 
 // jitMa: mã máy của một đơn vị.
@@ -371,8 +435,8 @@ func (it *Interp) thuJit(f *Func, env *Env) (Value, bool) {
 	le.PutUint64(ctx[ctxTuThuc:], jitTuThuc)
 
 	ma := u.ma
-	var nk []byte        // nhật ký (cách mặc định)
-	var chup []*NumArray // bản chụp (cách chụp), cùng thứ tự với mangs
+	var nk []byte          // nhật ký (cách mặc định)
+	var chup []jitVungChup // bản chụp (cách chụp), cùng thứ tự với mangs
 	var tt, kq, dd uint64
 	for {
 		if u.coGhi && u.ghi.chup.Load() {
@@ -389,9 +453,11 @@ func (it *Interp) thuJit(f *Func, env *Env) (Value, bool) {
 				jitTraVung(vung)
 				return nil, false
 			}
-			chup = make([]*NumArray, len(mangs))
+			chup = make([]jitVungChup, len(mangs))
 			for i, m := range mangs {
-				chup[i] = m.slice(0, m.extLen())
+				src := m.duLieuByte()
+				chup[i] = jitLayChup(len(src))
+				copy(chup[i].b, src)
 			}
 		} else if u.coGhi {
 			nk = jitLayNK()
@@ -436,8 +502,11 @@ func (it *Interp) thuJit(f *Func, env *Env) (Value, bool) {
 			traNhatKy(nk, le.Uint64(ctx[ctxNK:]), mangs)
 		}
 		for i, c := range chup {
-			mangs[i].chepLai(c)
+			copy(mangs[i].duLieuByte(), c.b)
 		}
+	}
+	for _, c := range chup {
+		jitTraChup(c)
 	}
 	if nk != nil {
 		jitTraNK(nk)
