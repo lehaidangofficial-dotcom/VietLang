@@ -19,6 +19,13 @@ DONG GOI THANH .EXE RIENG (chay tren may khac khong can vietlang.exe):
 
   vietlang.exe --dong-goi vi_du\vidu.viet -o vidu.exe
 
+KHO GOI CHUNG (giong crates.io, xem muc 13.20 trong DacTa_VietLang.md):
+
+  vietlang.exe --goi tim thong ke                tim goi
+  vietlang.exe --goi cai thong_ke                cai ban moi nhat (kiem ma bam sha256)
+  vietlang.exe --goi cai thong_ke@1.0.0          cai dung mot phien ban
+  vietlang.exe --goi dang goi.viet ten 1.0.0 "mo ta"   chuan bi goi de dang len kho
+
 MOI TRONG BAN 1.8 (xem muc 13.18, 13.19 trong DacTa_VietLang.md):
 
   - Danh sach chi gom so luu thang day so; ma may doc, ghi, them phan tu truc tiep.

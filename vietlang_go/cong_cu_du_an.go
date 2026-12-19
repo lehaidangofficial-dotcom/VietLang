@@ -807,5 +807,8 @@ func goiTenCai(args []string) string {
 	if len(rest) > 1 {
 		return rest[1]
 	}
+	if ten, _, ok := laTenKho(rest[0]); ok {
+		return ten
+	}
 	return goiName(rest[0])
 }

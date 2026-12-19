@@ -115,7 +115,7 @@ go build -trimpath -ldflags="-s -w" -o vietlang.exe .
 | Đóng gói thành `.exe` chạy độc lập | Có (app giao diện không hiện cửa sổ đen) |
 | Chế độ an toàn `--an-toan` cho mã chưa tin cậy | Có |
 | Trình gỡ lỗi từng bước | Có |
-| Quản lý gói (`--goi cai/ds/go`) | Có, chỉ qua https, kiểm mã băm khi nạp (chưa có kho gói chung) |
+| Quản lý gói (`--goi cai/ds/go`) | Có, chỉ qua https, kiểm mã băm khi nạp; kho gói chung `kho_goi/` (giống crates.io): `--goi tim`, `--goi cai <tên>[@phiên_bản]`, `--goi dang` |
 | Tô màu cú pháp cho VS Code | Có (`cong_cu/vscode-vietlang`) |
 | Dịch ra mã máy | **Một phần**: hàm tính toán số (từ 1.5, số thực nằm trong thanh ghi số thực từ 1.7), hàm đọc, ghi `mảng_số` (từ 1.6), danh sách số và vòng lặp nóng trong mọi hàm (từ 1.8) được dịch ra mã máy lúc chạy trên Windows / Linux 64 bit; chuỗi, lớp vẫn chạy bằng bộ thông dịch |
 | Đối tượng, từ điển chạy nhanh hơn | Có từ 1.6 |

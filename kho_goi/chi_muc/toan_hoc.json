@@ -1,0 +1,12 @@
+{
+  "tên": "toan_hoc",
+  "mô_tả": "Ước chung, bội chung, giai thừa, số nguyên tố, Fibonacci",
+  "tác_giả": "Lê Hải Đăng",
+  "phiên_bản": [
+    {
+      "số": "1.0.0",
+      "nguồn": "https://raw.githubusercontent.com/lehaidangofficial-dotcom/VietLang/main/kho_goi/goi/toan_hoc/1.0.0.viet",
+      "sha256": "76b0fc5788d9cdd672aececfd415963e75bce7e9ae84589d03690c3ece337b77"
+    }
+  ]
+}

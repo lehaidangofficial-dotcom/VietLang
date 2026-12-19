@@ -1,0 +1,16 @@
+{
+  "gói": {
+    "chuoi_them": {
+      "mô_tả": "Đảo chuỗi, đếm từ, lặp lại chuỗi",
+      "mới_nhất": "1.0.0"
+    },
+    "thong_ke": {
+      "mô_tả": "Trung bình, trung vị, phương sai, độ lệch chuẩn",
+      "mới_nhất": "1.0.0"
+    },
+    "toan_hoc": {
+      "mô_tả": "Ước chung, bội chung, giai thừa, số nguyên tố, Fibonacci",
+      "mới_nhất": "1.0.0"
+    }
+  }
+}
