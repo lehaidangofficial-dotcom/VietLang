@@ -915,6 +915,9 @@ func (it *Interp) repeat(v Value, n int64, line int) (Value, bool) {
 		if int64(len(x.ds()))*min64(n, 1<<40) > 10000000 && n > 0 {
 			it.fail(line, "Kết quả quá lớn")
 		}
+		if n > 10000000 {
+			n = 0 // chỉ xảy ra khi danh sách rỗng: kết quả vẫn rỗng
+		}
 		items := make([]Value, 0, len(x.ds())*int(n))
 		for i := int64(0); i < n; i++ {
 			items = append(items, x.ds()...)
