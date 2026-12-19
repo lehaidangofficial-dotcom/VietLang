@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +21,15 @@ type Value interface{}
 type List struct {
 	items []Value
 	kieu  *Kieu // kiểu phần tử bắt buộc (gắn khi khai báo đặt ds: danh_sách[T]); nil = không kiểm tra
+}
+
+// them: thêm v vào cuối danh sách. Khi hết chỗ thì cấp gấp đôi (append của Go chỉ tăng
+// khoảng 1,25 lần với danh sách lớn, phải chép lại nhiều lần hơn).
+func (l *List) them(v Value) {
+	if n := len(l.items); n == cap(l.items) && n >= 256 {
+		l.items = slices.Grow(l.items, n)
+	}
+	l.items = append(l.items, v)
 }
 
 type Func struct {

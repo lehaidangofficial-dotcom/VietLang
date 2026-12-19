@@ -159,10 +159,11 @@ type jitMa struct {
 
 // jitTrang: trạng thái dịch của một hàm (gắn vào FnInfo).
 type jitTrang struct {
-	khong atomic.Bool // không bao giờ dịch hàm này
-	mu    sync.Mutex
-	ban   map[string]*jitDonVi // theo kiểu các đối số
-	hong  int
+	khong       atomic.Bool // không bao giờ dịch hàm này
+	cauTrucDuoc atomic.Bool // thân hàm chỉ có câu lệnh mã máy làm được (đã xét)
+	mu          sync.Mutex
+	ban         map[string]*jitDonVi // theo kiểu các đối số
+	hong        int
 }
 
 // jitDem: số lần chạy xong bằng mã máy (cho kiểm thử).
@@ -249,7 +250,18 @@ func (it *Interp) thuJit(f *Func, env *Env) (Value, bool) {
 		return nil, false
 	}
 	if _, ok := env.getLocal(symThis); ok {
-		return nil, false // phương thức: để bộ thông dịch lo
+		// phương thức: để bộ thông dịch lo, khỏi xét lại ở các lần gọi sau
+		tr.khong.Store(true)
+		return nil, false
+	}
+	if !tr.cauTrucDuoc.Load() {
+		// thân hàm có câu lệnh mã máy không làm được thì không bao giờ dịch, bất kể kiểu
+		// đối số: đánh dấu ngay từ lần gọi đầu để các lần sau khỏi dò kiểu đối số
+		if !jitCauTruc(f.info, f.body) {
+			tr.khong.Store(true)
+			return nil, false
+		}
+		tr.cauTrucDuoc.Store(true)
 	}
 	var sigB [30]byte
 	var args [30]Value
@@ -267,10 +279,6 @@ func (it *Interp) thuJit(f *Func, env *Env) (Value, bool) {
 	u, co := tr.ban[string(sigB[:n])]
 	tr.mu.Unlock()
 	if !co {
-		if !jitCauTruc(f.info, f.body) {
-			tr.khong.Store(true)
-			return nil, false
-		}
 		u = it.jitPhanTich(f, it.envHam(f), args[:n])
 		if u != nil {
 			u.ma = jitDich(u, true)
