@@ -2,7 +2,7 @@ package main
 
 import "testing"
 
-// Giai đoạn 10: thêm vào danh sách lớn cấp gấp đôi; hàm không dịch được ra mã máy được
+// Giai đoạn 10: thêm vào danh sách lớn cấp thêm 1,5 lần; hàm không dịch được ra mã máy được
 // đánh dấu ngay từ lần gọi đầu.
 
 func TestGiaiDoan10ThemDanhSachLon(t *testing.T) {

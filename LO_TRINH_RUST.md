@@ -81,7 +81,7 @@ Mã thường vẫn chạy bằng bộ thông dịch nên còn chậm hơn Rust 
 
 Chưa làm: gán vào danh sách, tạo mảng mới trong hàm, chuỗi, từ điển và lớp vẫn chạy bằng bộ thông dịch.
 
-**10. Bớt việc thừa ở mã thường (đã làm một phần).** `thêm` vào danh sách lớn cấp gấp đôi như `Vec` của Rust (bài nối chuỗi nhanh hơn 32%); hàm không dịch được ra mã máy được đánh dấu ngay lần gọi đầu. Đo kỹ thì phần lớn thời gian còn lại của mã thường nằm ở việc mỗi giá trị là một ô nhớ riêng và bộ dọn bộ nhớ của Go phải quét chúng; muốn gần Rust ở chuỗi, danh sách, đối tượng thì phải đổi cách lưu giá trị trong lõi (việc lớn, làm sau).
+**10. Bớt việc thừa ở mã thường (đã làm một phần).** `thêm` vào danh sách lớn cấp thêm 1,5 lần thay vì khoảng 1,25 lần (bài nối chuỗi nhanh hơn khoảng 30%, bài danh sách số nhanh hơn khoảng 20%); hàm không dịch được ra mã máy được đánh dấu ngay lần gọi đầu. Đo kỹ thì phần lớn thời gian còn lại của mã thường nằm ở việc mỗi giá trị là một ô nhớ riêng và bộ dọn bộ nhớ của Go phải quét chúng; muốn gần Rust ở chuỗi, danh sách, đối tượng thì phải đổi cách lưu giá trị trong lõi (việc lớn, làm sau).
 
 **11. Âm thanh (đã làm).** `đọc_wav`, `ghi_wav`, `thông_tin_wav`, `phát_mẫu`: đọc, ghi WAV mọi định dạng thường gặp (kể cả 24 bit, số thực, RF64 trên 4 GB), phát ra loa trên Windows và Linux. Mẫu nằm trong `mảng_số` nên hàm xử lý âm thanh viết bằng VietLang được dịch ra mã máy: đọc, ghi file nhanh ngang Rust, lọc và nén chậm hơn Rust 2 đến 4 lần, nhanh hơn thông dịch 40 đến 50 lần. Chi tiết và số đo: mục 13.17 trong `DacTa_VietLang.md`.
 
