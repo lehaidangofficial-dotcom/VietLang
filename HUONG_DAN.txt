@@ -26,6 +26,11 @@ KHO GOI CHUNG (giong crates.io, xem muc 13.20 trong DacTa_VietLang.md):
   vietlang.exe --goi cai thong_ke@1.0.0          cai dung mot phien ban
   vietlang.exe --goi dang goi.viet ten 1.0.0 "mo ta"   chuan bi goi de dang len kho
 
+GIAO DIEN CUA SO TREN LINUX VA MACOS (xem muc 13.21 trong DacTa_VietLang.md):
+
+  Chuong trinh giao dien viet tren Windows chay nguyen nhu vay tren Linux (GTK 3)
+  va macOS, khong sua dong nao:   vietlang vi_du/giao_dien.viet
+
 MOI TRONG BAN 1.8 (xem muc 13.18, 13.19 trong DacTa_VietLang.md):
 
   - Danh sach chi gom so luu thang day so; ma may doc, ghi, them phan tu truc tiep.
