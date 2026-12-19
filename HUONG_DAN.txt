@@ -19,6 +19,16 @@ DONG GOI THANH .EXE RIENG (chay tren may khac khong can vietlang.exe):
 
   vietlang.exe --dong-goi vi_du\vidu.viet -o vidu.exe
 
+MOI TRONG BAN 1.7 (xem muc 13.14, 13.17 trong DacTa_VietLang.md):
+
+  - Am thanh: doc_wav, ghi_wav, thong_tin_wav, phat_mau. Doc, ghi WAV 8/16/24/32 bit,
+    so thuc, file tren 4 GB; phat ra loa tren Windows va Linux. Mau nam trong mang_so
+    nen ham xu ly am thanh viet bang VietLang chay bang ma may.
+    Do toc do:                                 vietlang.exe vi_du\do_toc_do_am_thanh.viet
+  - Ma may giu bien so thuc trong thanh ghi so thuc cua CPU: tinh toan so thuc nhanh
+    gap doi (Mandelbrot 600x600: 58 -> 29 ms, Rust 23 ms)
+  - Them vao danh sach lon nhanh hon (noi 1 trieu chuoi nhanh hon 32%)
+
 MOI TRONG BAN 1.6 (xem muc 13.15, 13.16 trong DacTa_VietLang.md):
 
   - Doi tuong, goi phuong thuc, tu dien khoa chuoi nhanh hon (goi phuong thuc
