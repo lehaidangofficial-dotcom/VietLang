@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 )
 
-const version = "1.7"
+const version = "1.8"
 
 const author = "Lê Hải Đăng"
 
