@@ -642,6 +642,9 @@ func installAmThanh(it *Interp, reg regFn) {
 			it.bfail("'phát_mẫu': phát được nhiều nhất 8 kênh, nhận %d", ch)
 		}
 		n := kenh[0].extLen()
+		if n == 0 {
+			return nil // không có mẫu nào: không cần mở thiết bị (giống nhau trên mọi hệ điều hành)
+		}
 		mau := make([]int16, n*ch)
 		for i := 0; i < n; i++ {
 			for c := 0; c < ch; c++ {
