@@ -23,11 +23,13 @@ type List struct {
 	kieu  *Kieu // kiểu phần tử bắt buộc (gắn khi khai báo đặt ds: danh_sách[T]); nil = không kiểm tra
 }
 
-// them: thêm v vào cuối danh sách. Khi hết chỗ thì cấp gấp đôi (append của Go chỉ tăng
-// khoảng 1,25 lần với danh sách lớn, phải chép lại nhiều lần hơn).
+// them: thêm v vào cuối danh sách. Danh sách từ 256 phần tử hết chỗ thì cấp thêm một nửa
+// (append của Go chỉ tăng khoảng 1,25 lần với danh sách lớn nên phải chép lại nhiều lần;
+// tăng gấp đôi thì chép ít nhất nhưng đo thấy bộ dọn bộ nhớ phải quét các vùng lớn hơn,
+// chậm hơn ở bài danh sách số; 1,5 lần nhanh nhất ở cả bài chuỗi lẫn bài danh sách).
 func (l *List) them(v Value) {
 	if n := len(l.items); n == cap(l.items) && n >= 256 {
-		l.items = slices.Grow(l.items, n)
+		l.items = slices.Grow(l.items, n/2)
 	}
 	l.items = append(l.items, v)
 }

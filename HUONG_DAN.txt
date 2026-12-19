@@ -27,7 +27,7 @@ MOI TRONG BAN 1.7 (xem muc 13.14, 13.17 trong DacTa_VietLang.md):
     Do toc do:                                 vietlang.exe vi_du\do_toc_do_am_thanh.viet
   - Ma may giu bien so thuc trong thanh ghi so thuc cua CPU: tinh toan so thuc nhanh
     gap doi (Mandelbrot 600x600: 58 -> 29 ms, Rust 23 ms)
-  - Them vao danh sach lon nhanh hon (noi 1 trieu chuoi nhanh hon 32%)
+  - Them vao danh sach lon nhanh hon (noi 1 trieu chuoi nhanh hon khoang 30%)
 
 MOI TRONG BAN 1.6 (xem muc 13.15, 13.16 trong DacTa_VietLang.md):
 
