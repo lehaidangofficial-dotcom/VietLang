@@ -1,0 +1,47 @@
+# Gói thong_ke: thống kê đơn giản trên danh sách số.
+# Dùng: nạp "thong_ke"   rồi   thong_ke.trung_bình([1, 2, 3])
+
+hàm kiểm_tra(ds)
+    nếu độ_dài(ds) == 0 thì
+        lỗi("Danh sách rỗng")
+    hết
+hết
+
+hàm trung_bình(ds)
+    kiểm_tra(ds)
+    trả về tổng(ds) / độ_dài(ds)
+hết
+
+hàm trung_vị(ds)
+    kiểm_tra(ds)
+    đặt s = sắp_xếp(ds)
+    đặt n = độ_dài(s)
+    nếu n % 2 == 1 thì
+        trả về s[n // 2]
+    hết
+    trả về (s[n // 2 - 1] + s[n // 2]) / 2
+hết
+
+hàm phương_sai(ds)
+    đặt tb = trung_bình(ds)
+    đặt t = 0.0
+    lặp mỗi x trong ds làm
+        t = t + (x - tb) * (x - tb)
+    hết
+    trả về t / độ_dài(ds)
+hết
+
+hàm độ_lệch_chuẩn(ds)
+    trả về căn(phương_sai(ds))
+hết
+
+kiểm_thử "trung bình, trung vị"
+    khẳng_định_bằng(trung_bình([1, 2, 3, 4]), 2.5)
+    khẳng_định_bằng(trung_vị([5, 1, 3]), 3)
+    khẳng_định_bằng(trung_vị([4, 1, 3, 2]), 2.5)
+hết
+
+kiểm_thử "phương sai, độ lệch chuẩn"
+    khẳng_định_bằng(phương_sai([2, 4, 4, 4, 5, 5, 7, 9]), 4.0)
+    khẳng_định_bằng(độ_lệch_chuẩn([2, 4, 4, 4, 5, 5, 7, 9]), 2.0)
+hết

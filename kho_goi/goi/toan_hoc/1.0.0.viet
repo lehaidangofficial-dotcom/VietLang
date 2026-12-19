@@ -1,0 +1,74 @@
+# Gói toan_hoc: các phép tính số nguyên hay dùng.
+# Dùng: nạp "toan_hoc"   rồi   toan_hoc.ucln(12, 18)
+
+hàm ucln(a: nguyên, b: nguyên): nguyên
+    a = tuyệt_đối(a)
+    b = tuyệt_đối(b)
+    khi b != 0 làm
+        đặt r = a % b
+        a = b
+        b = r
+    hết
+    trả về a
+hết
+
+hàm bcnn(a: nguyên, b: nguyên): nguyên
+    nếu a == 0 hoặc b == 0 thì
+        trả về 0
+    hết
+    trả về tuyệt_đối(a // ucln(a, b) * b)
+hết
+
+hàm giai_thừa(n: nguyên): nguyên
+    nếu n < 0 thì
+        lỗi("giai_thừa cần số không âm")
+    hết
+    đặt r = 1
+    lặp i từ 2 đến n làm
+        r = r * i
+    hết
+    trả về r
+hết
+
+hàm là_số_nguyên_tố(n: nguyên): logic
+    nếu n < 2 thì
+        trả về sai
+    hết
+    đặt d = 2
+    khi d * d <= n làm
+        nếu n % d == 0 thì
+            trả về sai
+        hết
+        d = d + 1
+    hết
+    trả về đúng
+hết
+
+hàm fibonacci(n: nguyên): nguyên
+    đặt a = 0
+    đặt b = 1
+    lặp i từ 1 đến n làm
+        đặt c = a + b
+        a = b
+        b = c
+    hết
+    trả về a
+hết
+
+kiểm_thử "ước chung, bội chung"
+    khẳng_định_bằng(ucln(12, 18), 6)
+    khẳng_định_bằng(ucln(-12, 18), 6)
+    khẳng_định_bằng(ucln(7, 0), 7)
+    khẳng_định_bằng(bcnn(4, 6), 12)
+    khẳng_định_bằng(bcnn(0, 6), 0)
+hết
+
+kiểm_thử "giai thừa, số nguyên tố, fibonacci"
+    khẳng_định_bằng(giai_thừa(0), 1)
+    khẳng_định_bằng(giai_thừa(5), 120)
+    khẳng_định_bằng(giai_thừa(25), 15511210043330985984000000)
+    khẳng_định(là_số_nguyên_tố(97))
+    khẳng_định(không là_số_nguyên_tố(91))
+    khẳng_định_bằng(fibonacci(10), 55)
+    khẳng_định_bằng(fibonacci(100), 354224848179261915075)
+hết

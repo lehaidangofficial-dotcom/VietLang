@@ -1,0 +1,12 @@
+{
+  "tên": "chuoi_them",
+  "mô_tả": "Đảo chuỗi, đếm từ, lặp lại chuỗi",
+  "tác_giả": "Lê Hải Đăng",
+  "phiên_bản": [
+    {
+      "số": "1.0.0",
+      "nguồn": "https://raw.githubusercontent.com/lehaidangofficial-dotcom/VietLang/main/kho_goi/goi/chuoi_them/1.0.0.viet",
+      "sha256": "adec1eb523ee8967230c2243f64d99c0d1b766d5749247190f21435cc87e809f"
+    }
+  ]
+}

@@ -285,13 +285,15 @@ func goiSave(d *Dict) error {
 	return os.WriteFile(goiIndexPath(), []byte(sb.String()+"\n"), 0o644)
 }
 
+// goiHTTP: máy khách tải gói (kiểm thử thay bằng máy chủ thử).
+var goiHTTP = &http.Client{Timeout: 60 * time.Second}
+
 func goiFetch(src string) ([]byte, error) {
 	if strings.HasPrefix(strings.ToLower(src), "http://") {
 		return nil, fmt.Errorf("chỉ cài gói qua https:// (http:// không mã hóa, nội dung có thể bị tráo trên đường truyền)")
 	}
 	if strings.HasPrefix(strings.ToLower(src), "https://") {
-		c := &http.Client{Timeout: 60 * time.Second}
-		resp, err := c.Get(src)
+		resp, err := goiHTTP.Get(src)
 		if err != nil {
 			return nil, err
 		}
@@ -365,6 +367,12 @@ func goiName(src string) string {
 }
 
 const goiHelp = `Trình quản lý gói VietLang:
+  vietlang --goi tim [từ]                              tìm gói trong kho gói chung
+  vietlang --goi thong_tin <tên>                       xem mô tả, các phiên bản của gói trong kho
+  vietlang --goi cai <tên>[@phiên_bản]                 cài gói từ kho (mặc định bản mới nhất; luôn
+                                                       kiểm mã băm sha256 ghi trong kho)
+  vietlang --goi dang <file.viet> <tên> <phiên_bản> ["mô tả"]
+                                                       chuẩn bị gói để đăng lên kho
   vietlang --goi cai <url hoặc đường_dẫn.viet> [tên] [--sha256 <mã_băm>]
                                                        cài gói vào thư mục goi/ (url phải là https://;
                                                        có --sha256 thì chỉ cài khi nội dung đúng mã băm)
@@ -445,6 +453,34 @@ func goiCmdGoc(args []string) int {
 			fmt.Print(goiHelp)
 			return 2
 		}
+		if ten, pb, ok := laTenKho(rest[0]); ok {
+			// cài từ kho gói chung: luôn kiểm mã băm ghi trong kho
+			x, err := khoChon(ten, pb)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			if wantHash != "" && !strings.EqualFold(wantHash, x.sha256) {
+				fmt.Fprintf(os.Stderr, "Gói '%s' %s trong kho có mã băm %s, không khớp mã băm yêu cầu %s. Không cài.\n", ten, x.so, x.sha256, wantHash)
+				return 1
+			}
+			name := ten
+			if len(rest) > 1 {
+				name = rest[1]
+			}
+			if code := install(name, x.nguon, x.sha256); code != 0 {
+				return code
+			}
+			if e, ok, _ := idx.get(name); ok {
+				if d, ok := e.(*Dict); ok {
+					d.set("phiên_bản", x.so)
+					d.set("kho", ten)
+					goiSave(idx)
+				}
+			}
+			fmt.Printf("Gói '%s' phiên bản %s (từ kho gói chung)\n", name, x.so)
+			return 0
+		}
 		name := goiName(rest[0])
 		if len(rest) > 1 {
 			name = rest[1]
@@ -465,6 +501,27 @@ func goiCmdGoc(args []string) int {
 			if d, ok := idx.vals[i].(*Dict); ok {
 				if v, ok, _ := d.get("nguồn"); ok {
 					src = fmt.Sprint(v)
+				}
+				if ten := layChuoi(d, "kho"); ten != "" {
+					// gói từ kho: cập nhật lên phiên bản mới nhất trong kho
+					x, err := khoChon(ten, "")
+					if err != nil {
+						fmt.Fprintln(os.Stderr, err)
+						code = 1
+						continue
+					}
+					if install(name, x.nguon, x.sha256) != 0 {
+						code = 1
+						continue
+					}
+					if e, ok, _ := idx.get(name); ok {
+						if d2, ok := e.(*Dict); ok {
+							d2.set("phiên_bản", x.so)
+							d2.set("kho", ten)
+							goiSave(idx)
+						}
+					}
+					continue
 				}
 			}
 			if install(name, src, "") != 0 {
@@ -491,6 +548,16 @@ func goiCmdGoc(args []string) int {
 		goiSave(idx)
 		fmt.Printf("Đã gỡ gói '%s'\n", name)
 		return 0
+	case "tim", "search":
+		return khoTim(strings.Join(args[1:], " "))
+	case "thong_tin", "info":
+		if len(args) < 2 {
+			fmt.Print(goiHelp)
+			return 2
+		}
+		return khoThongTin(args[1])
+	case "dang", "publish":
+		return khoDang(args[1:])
 	case "ds", "list":
 		if idx.size() == 0 {
 			fmt.Println("Chưa cài gói nào.")

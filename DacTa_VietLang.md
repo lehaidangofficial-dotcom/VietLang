@@ -485,7 +485,7 @@ http_phục_vụ(8080, xử_lý)
 ### 13.6 Công cụ
 
 - **Gỡ lỗi từng bước:** `vietlang.exe --go-loi file.viet`. Lệnh: Enter/`n` bước tiếp, `c` chạy tới điểm dừng, `d 12` đặt điểm dừng dòng 12, `x 12` xóa, `p biểu_thức` xem giá trị, `v` xem biến, `q` thoát.
-- **Quản lý gói:** `vietlang.exe --goi cai <url hoặc file.viet> [tên] [--sha256 <mã_băm>]` tải gói về thư mục `goi\` (ghi nguồn và mã băm vào `goi\goi.json`). Từ 1.3: url phải là `https://`; có `--sha256` thì chỉ cài khi nội dung đúng mã băm; mỗi lần `nạp` gói, VietLang so lại mã băm và báo lỗi nếu file gói bị sửa sau khi cài; `--goi ds`, `--goi go <tên>`, `--goi cap_nhat`. Trong chương trình: `nạp "tên"` tự tìm trong `goi\` cạnh chương trình rồi cạnh `vietlang.exe`. Chưa có kho gói chung: gói là file `.viet` bất kỳ trên mạng hoặc trên máy.
+- **Quản lý gói:** `vietlang.exe --goi cai <url hoặc file.viet> [tên] [--sha256 <mã_băm>]` tải gói về thư mục `goi\` (ghi nguồn và mã băm vào `goi\goi.json`). Từ 1.3: url phải là `https://`; có `--sha256` thì chỉ cài khi nội dung đúng mã băm; mỗi lần `nạp` gói, VietLang so lại mã băm và báo lỗi nếu file gói bị sửa sau khi cài; `--goi ds`, `--goi go <tên>`, `--goi cap_nhat`. Trong chương trình: `nạp "tên"` tự tìm trong `goi\` cạnh chương trình rồi cạnh `vietlang.exe`. Gói cũng có thể là file `.viet` bất kỳ trên mạng hoặc trên máy; kho gói chung xem mục 13.20.
 - **VS Code:** thư mục `ma_nguon\cong_cu\vscode-vietlang` (trong file zip mã nguồn) là phần mở rộng tô màu cú pháp; chép vào `%USERPROFILE%\.vscode\extensions\` rồi mở lại VS Code.
 
 ### 13.7 Giao diện cửa sổ (chỉ Windows)
@@ -911,6 +911,19 @@ ghi_wav("giong_hat_to.wav", d, "nguyên24")
 - `s[i]`, `s[a:b]`, `độ_dài(s)` không đếm lại từ đầu chuỗi mỗi lần: đi qua một chuỗi dài bằng chỉ số giờ tốn thời gian tỉ lệ với độ dài chuỗi (trước đây theo bình phương). Kết quả, lỗi chỉ số giữ nguyên.
 - `s = s + x` lặp nhiều lần không chép lại cả chuỗi mỗi lần. Chuỗi cũ vẫn giữ nguyên giá trị.
 - `nối` danh sách chuỗi chép một lần; danh sách được `thêm` ở mỗi lần lặp của `lặp ... từ ... đến` được cấp sẵn chỗ.
+
+### 13.20 Kho gói chung (mới, giai đoạn 15)
+
+Giống crates.io của Rust: các gói đăng chung một chỗ (mặc định thư mục `kho_goi/` trong kho mã VietLang trên GitHub), tìm và cài bằng tên.
+
+- `vietlang --goi tim [từ]`: tìm gói theo tên hoặc mô tả (không phân biệt dấu).
+- `vietlang --goi thong_tin <tên>`: mô tả, tác giả, các phiên bản và mã băm.
+- `vietlang --goi cai <tên>` cài bản mới nhất, `vietlang --goi cai <tên>@1.2.0` cài đúng một phiên bản. Chỉ tải qua `https://`; nội dung phải đúng mã băm sha256 ghi trong kho, không khớp thì không cài. Trong dự án có `vietlang.json`, gói được ghi vào file dự án kèm mã băm (máy khác chạy `vietlang --chay` cài lại đúng nội dung đó).
+- `vietlang --goi cap_nhat [tên]`: gói cài từ kho được cập nhật lên bản mới nhất trong kho.
+- `vietlang --goi dang <file.viet> <tên> <phiên_bản> ["mô tả"]`: kiểm tra cú pháp, chạy các khối `kiểm_thử` (phải đạt hết), tính mã băm và tạo sẵn các file chỉ mục trong thư mục `kho_goi_moi/` để gửi yêu cầu gộp vào kho. Phiên bản đã đăng không đổi được.
+- Biến môi trường `VIETLANG_KHO` (phải là `https://`) để dùng kho khác.
+
+Kho có sẵn các gói `toan_hoc`, `thong_ke`, `chuoi_them`. Cách đăng gói: `kho_goi/README.md`.
 
 ## 14. Những thứ VietLang **chưa** có
 

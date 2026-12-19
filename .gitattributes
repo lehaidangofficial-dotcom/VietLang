@@ -3,3 +3,6 @@
 *.expected text eol=lf
 tests/baseline/*.out text eol=lf
 *.sh text eol=lf
+
+# Kho gói: nội dung gói phải giữ nguyên từng byte (mã băm sha256 ghi trong chỉ mục).
+kho_goi/** -text

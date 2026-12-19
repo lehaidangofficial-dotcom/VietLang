@@ -1,0 +1,12 @@
+{
+  "tên": "thong_ke",
+  "mô_tả": "Trung bình, trung vị, phương sai, độ lệch chuẩn",
+  "tác_giả": "Lê Hải Đăng",
+  "phiên_bản": [
+    {
+      "số": "1.0.0",
+      "nguồn": "https://raw.githubusercontent.com/lehaidangofficial-dotcom/VietLang/main/kho_goi/goi/thong_ke/1.0.0.viet",
+      "sha256": "a4ce43fae3cd6328a1c90b61d23af3fb8eefad0f9905868cf92ba1ca88f060b0"
+    }
+  ]
+}
