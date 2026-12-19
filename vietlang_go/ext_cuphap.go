@@ -134,9 +134,22 @@ func (it *Interp) toSliceInt(v Value, line int) int {
 func (it *Interp) sliceValue(obj Value, lo, hi *int, line int) Value {
 	switch x := obj.(type) {
 	case *List:
-		a, b := sliceBounds(len(x.ds()), lo, hi)
+		a, b := sliceBounds(x.dai(), lo, hi)
+		switch x.loai() {
+		case lkNguyen:
+			return danhSachSo(banChep(x.phu.so[a:b]))
+		case lkThuc:
+			return &List{phu: &listPhu{loai: lkThuc, thuc: banChep(x.phu.thuc[a:b])}}
+		}
 		return &List{vals: append([]Value(nil), x.ds()[a:b]...)}
 	case string:
+		if c := it.chiMuc(x); c.dung {
+			a, b := sliceBounds(c.dem, lo, hi)
+			if b <= a {
+				return ""
+			}
+			return it.boxStr(x[c.viTri(x, a):c.viTri(x, b)])
+		}
 		rs := []rune(x)
 		a, b := sliceBounds(len(rs), lo, hi)
 		return string(rs[a:b])

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sync/atomic"
 )
 
@@ -130,6 +131,7 @@ type For struct {
 	body       []Stmt
 	vs         Sym
 	jit        atomic.Pointer[jitTrangVong] // giai đoạn 13: dịch riêng vòng lặp (jit_vong.go)
+	themMoi    []Sym                        // danh sách được thêm phần tử ở mỗi lần lặp (cấp sẵn chỗ)
 }
 type ForEach struct {
 	line int
@@ -636,7 +638,49 @@ func (ps *Parser) forStmt(line int) Stmt {
 	ps.expectKw("làm", " sau 'lặp ... từ ... đến ...'")
 	body := ps.block(false)
 	ps.expectKw("hết", " để đóng 'lặp'")
-	return &For{line: line, v: v, a: a, b: b, step: step, body: body, vs: symOf(v)}
+	return &For{line: line, v: v, a: a, b: b, step: step, body: body, vs: symOf(v), themMoi: danhSachThemMoiLan(body)}
+}
+
+// danhSachThemMoiLan: các biến được 'thêm(x, ...)' ở mỗi lần lặp (câu lệnh đứng thẳng trong
+// thân vòng lặp, thân không có 'thoát' / 'tiếp' / 'trả về' của vòng lặp này). Bộ thông dịch
+// cấp sẵn chỗ cho các danh sách đó trước khi lặp, khỏi phải chép lại nhiều lần khi lớn dần.
+func danhSachThemMoiLan(body []Stmt) []Sym {
+	var r []Sym
+	for _, st := range body {
+		switch x := st.(type) {
+		case *ExprStmt:
+			if c, ok := x.e.(*Call); ok && len(c.args) == 2 {
+				if f, ok := c.f.(*Var); ok && f.name == "thêm" {
+					if v, ok := c.args[0].(*Var); ok && !slices.Contains(r, v.sym) {
+						r = append(r, v.sym)
+					}
+				}
+			}
+		}
+	}
+	if len(r) == 0 {
+		return nil
+	}
+	thoat := false
+	var xet func(ss []Stmt)
+	xet = func(ss []Stmt) {
+		for _, st := range ss {
+			switch x := st.(type) {
+			case *Break, *Continue, *Return:
+				thoat = true
+			case *If:
+				xet(x.body)
+				xet(x.els)
+			case *Try, *Switch, *Match:
+				thoat = true // không xét sâu: coi như có thể thoát
+			}
+		}
+	}
+	xet(body)
+	if thoat {
+		return nil
+	}
+	return r
 }
 
 func (ps *Parser) params() ([]string, []*Kieu) {

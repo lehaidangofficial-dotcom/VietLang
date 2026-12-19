@@ -234,6 +234,27 @@ func (l *List) batDauGon(loai uint8) {
 	l.phu.loai = loai
 }
 
+// choSan: bảo đảm còn chỗ cho thêm n phần tử mà không phải cấp lại (không đổi nội dung).
+func (l *List) choSan(n int) {
+	if p := l.phu; p != nil {
+		switch p.loai {
+		case lkNguyen:
+			if cap(p.so)-len(p.so) < n {
+				p.so = choRong(p.so, len(p.so)+n)
+			}
+			return
+		case lkThuc:
+			if cap(p.thuc)-len(p.thuc) < n {
+				p.thuc = choRong(p.thuc, len(p.thuc)+n)
+			}
+			return
+		}
+	}
+	if cap(l.vals)-len(l.vals) < n {
+		l.vals = choRong(l.vals, len(l.vals)+n)
+	}
+}
+
 // danhSachTu: danh sách gồm các phần tử items (lấy luôn items). Toàn số nguyên (hoặc toàn
 // số thực) thì lưu thẳng số.
 func danhSachTu(items []Value) *List {
@@ -679,6 +700,12 @@ func (e *Env) setLocal(s Sym, v Value) {
 // Dạng nhận tên chuỗi, dùng cho các đường ít chạy (hàm có sẵn, thuộc tính mô đun).
 func (e *Env) getLocalName(name string) (Value, bool) { return e.getLocal(symOf(name)) }
 func (e *Env) setLocalName(name string, v Value)      { e.setLocal(symOf(name), v) }
+
+// lookupVal: giá trị của tên s (nil nếu không có).
+func (e *Env) lookupVal(s Sym) Value {
+	v, _ := e.lookup(s)
+	return v
+}
 
 func (e *Env) lookup(s Sym) (Value, bool) {
 	for k := e; k != nil; k = k.parent {
