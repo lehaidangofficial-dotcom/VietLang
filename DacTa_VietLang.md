@@ -819,7 +819,7 @@ Kết quả luôn giống bộ thông dịch: số nguyên tràn 64 bit tự chu
 
 - Tắt: `vietlang --khong-jit chương_trình.viet` hoặc đặt biến môi trường `VIETLANG_JIT=0`.
 - Có trên Windows và Linux 64 bit (Intel/AMD). macOS và máy ARM vẫn chạy bằng bộ thông dịch.
-- Đo tốc độ: `vi_du/do_toc_do.viet` (bản Rust tương ứng: `cong_cu/do_toc_do/do_toc_do.rs`). Hàm tính toán số nhanh hơn chỉ thông dịch 30 đến 60 lần, chậm hơn Rust khoảng 1,6 đến 3 lần.
+- Đo tốc độ: `vi_du/do_toc_do.viet` (bản Rust tương ứng: `cong_cu/do_toc_do/do_toc_do.rs`). Hàm tính toán số nhanh hơn chỉ thông dịch 30 đến 100 lần. Từ giai đoạn 12, biến số thực nằm thẳng trong thanh ghi số thực của CPU (xmm) thay vì đi vòng qua thanh ghi thường: tập Mandelbrot 600×600 mất 29 ms (Rust 23 ms, trước đó 58 ms), cộng 100 triệu số 130 ms (Rust 156 ms), tính số pi 157 ms (Rust 103 ms).
 
 ### 13.15 Đối tượng và từ điển nhanh hơn (mới, giai đoạn 8)
 

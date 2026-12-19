@@ -85,6 +85,14 @@ Chưa làm: gán vào danh sách, tạo mảng mới trong hàm, chuỗi, từ �
 
 **11. Âm thanh (đã làm).** `đọc_wav`, `ghi_wav`, `thông_tin_wav`, `phát_mẫu`: đọc, ghi WAV mọi định dạng thường gặp (kể cả 24 bit, số thực, RF64 trên 4 GB), phát ra loa trên Windows và Linux. Mẫu nằm trong `mảng_số` nên hàm xử lý âm thanh viết bằng VietLang được dịch ra mã máy: đọc, ghi file nhanh ngang Rust, lọc và nén chậm hơn Rust 2 đến 4 lần, nhanh hơn thông dịch 40 đến 50 lần. Chi tiết và số đo: mục 13.17 trong `DacTa_VietLang.md`.
 
+**12. Số thực nằm trong thanh ghi số thực (đã làm).** Mã máy giữ tối đa 10 biến số thực mỗi hàm thẳng trong thanh ghi xmm6 đến xmm15 và kết quả tạm trong xmm3 đến xmm5, không còn chép qua lại thanh ghi thường hay ngăn xếp ở mỗi phép tính. Cùng máy, lần nhanh nhất trong 5 lần chạy:
+
+| Bài | Trước | Bây giờ | Rust |
+|---|---|---|---|
+| tập Mandelbrot 600×600 | 58 ms | 29 ms | 23 ms |
+| tính số pi, 100 triệu bước | 181 ms | 157 ms | 103 ms |
+| lọc âm thanh biquad, 60 giây nổi | 37 ms | 27 ms | 17 ms |
+
 ## Vì sao không làm "quyền sở hữu và mượn" giống hệt Rust
 
 Đây là phần khó học nhất của Rust. Rust cần nó vì Rust không có bộ dọn rác. VietLang đã an toàn bộ nhớ nhờ bộ dọn rác, nên thêm phần này chỉ làm ngôn ngữ khó hơn mà không an toàn hơn. Thay vào đó VietLang lấy phần có ích cho người viết mã: biến `hằng` (giai đoạn 2) và luật an toàn giữa các luồng (giai đoạn 6).
