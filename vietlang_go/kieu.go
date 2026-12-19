@@ -267,7 +267,7 @@ func khopDon(v Value, d *kieuDon, b *tvBind) bool {
 			return false
 		}
 		if len(d.con) == 1 {
-			for _, x := range l.items {
+			for _, x := range l.ds() {
 				if !khopB(x, d.con[0], b) {
 					return false
 				}

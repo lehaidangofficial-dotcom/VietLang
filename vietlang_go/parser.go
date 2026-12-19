@@ -129,6 +129,7 @@ type For struct {
 	a, b, step Expr
 	body       []Stmt
 	vs         Sym
+	jit        atomic.Pointer[jitTrangVong] // giai đoạn 13: dịch riêng vòng lặp (jit_vong.go)
 }
 type ForEach struct {
 	line int
@@ -635,7 +636,7 @@ func (ps *Parser) forStmt(line int) Stmt {
 	ps.expectKw("làm", " sau 'lặp ... từ ... đến ...'")
 	body := ps.block(false)
 	ps.expectKw("hết", " để đóng 'lặp'")
-	return &For{line, v, a, b, step, body, symOf(v)}
+	return &For{line: line, v: v, a: a, b: b, step: step, body: body, vs: symOf(v)}
 }
 
 func (ps *Parser) params() ([]string, []*Kieu) {

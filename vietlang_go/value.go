@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"math"
 	"math/big"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"unicode/utf8"
+	"unsafe"
 )
 
 // Value là giá trị lúc chạy:
@@ -18,21 +18,255 @@ import (
 //	*List, *Dict, *Func, *Builtin, *Class, *Object, *Bound, *Module, *Super
 type Value interface{}
 
+// List: danh sách. Giai đoạn 13: danh sách chỉ gồm số nguyên (hoặc chỉ gồm số thực) lưu
+// thẳng số trong phu.so (phu.thuc), không bọc mỗi số thành một giá trị riêng: đỡ cấp phát,
+// bộ dọn bộ nhớ không phải quét, sắp xếp và mã máy làm việc thẳng trên dãy số. Gặp phần
+// tử khác loại thì chuyển hẳn sang dạng chung (vals). Bên ngoài chỉ thấy danh sách như cũ.
+// Phần ít dùng nằm trong phu để List vẫn nhỏ (32 byte) như trước: chương trình tạo rất
+// nhiều danh sách nhỏ (cây, cặp giá trị) không tốn thêm bộ nhớ.
 type List struct {
-	items []Value
-	kieu  *Kieu // kiểu phần tử bắt buộc (gắn khi khai báo đặt ds: danh_sách[T]); nil = không kiểm tra
+	vals []Value  // dạng chung
+	phu  *listPhu // nil: dạng chung, không ràng buộc kiểu
 }
 
-// them: thêm v vào cuối danh sách. Danh sách từ 256 phần tử hết chỗ thì cấp thêm một nửa
-// (append của Go chỉ tăng khoảng 1,25 lần với danh sách lớn nên phải chép lại nhiều lần;
-// tăng gấp đôi thì chép ít nhất nhưng đo thấy bộ dọn bộ nhớ phải quét các vùng lớn hơn,
-// chậm hơn ở bài danh sách số; 1,5 lần nhanh nhất ở cả bài chuỗi lẫn bài danh sách).
-func (l *List) them(v Value) {
-	if n := len(l.items); n == cap(l.items) && n >= 256 {
-		l.items = slices.Grow(l.items, n/2)
-	}
-	l.items = append(l.items, v)
+type listPhu struct {
+	kieu *Kieu     // kiểu phần tử bắt buộc (đặt ds: danh_sách[T]); nil = không kiểm tra
+	loai uint8     // lkChung, lkNguyen, lkThuc
+	so   []int64   // loai == lkNguyen
+	thuc []float64 // loai == lkThuc
 }
+
+const (
+	lkChung  = iota // phần tử bất kỳ, nằm trong vals
+	lkNguyen        // chỉ số nguyên 64 bit, nằm trong phu.so
+	lkThuc          // chỉ số thực, nằm trong phu.thuc
+)
+
+// loai: cách lưu hiện tại.
+func (l *List) loai() uint8 {
+	if l.phu == nil {
+		return lkChung
+	}
+	return l.phu.loai
+}
+
+// kieuPT: kiểu phần tử bắt buộc (nil nếu không có).
+func (l *List) kieuPT() *Kieu {
+	if l.phu == nil {
+		return nil
+	}
+	return l.phu.kieu
+}
+
+func (l *List) datKieu(k *Kieu) {
+	if k == nil && l.phu == nil {
+		return
+	}
+	if l.phu == nil {
+		l.phu = &listPhu{}
+	}
+	l.phu.kieu = k
+}
+
+// ds: các phần tử dạng chung (đổi danh sách sang dạng chung nếu đang lưu thẳng số).
+// Dùng ở mọi chỗ cần []Value; chỗ chạy nhiều thì dùng dai / lay / dat / them.
+func (l *List) ds() []Value {
+	if l.phu != nil && l.phu.loai != lkChung {
+		l.chung()
+	}
+	return l.vals
+}
+
+// chung: chuyển hẳn sang dạng chung.
+func (l *List) chung() {
+	p := l.phu
+	if p == nil {
+		return
+	}
+	switch p.loai {
+	case lkNguyen:
+		v := make([]Value, len(p.so), cap(p.so))
+		for i, x := range p.so {
+			v[i] = x
+		}
+		l.vals, p.so = v, nil
+	case lkThuc:
+		v := make([]Value, len(p.thuc), cap(p.thuc))
+		for i, x := range p.thuc {
+			v[i] = x
+		}
+		l.vals, p.thuc = v, nil
+	}
+	p.loai = lkChung
+	if p.kieu == nil {
+		l.phu = nil
+	}
+}
+
+// dai: số phần tử.
+func (l *List) dai() int {
+	if p := l.phu; p != nil {
+		switch p.loai {
+		case lkNguyen:
+			return len(p.so)
+		case lkThuc:
+			return len(p.thuc)
+		}
+	}
+	return len(l.vals)
+}
+
+// lay: phần tử thứ i (0 <= i < dai). h: lô đóng hộp số của bộ thông dịch (nil: cách thường).
+func (l *List) lay(i int, h *hopSo) Value {
+	if p := l.phu; p != nil {
+		switch p.loai {
+		case lkNguyen:
+			if h != nil {
+				return h.boxInt(p.so[i])
+			}
+			return p.so[i]
+		case lkThuc:
+			if h != nil {
+				return h.boxFloat(p.thuc[i])
+			}
+			return p.thuc[i]
+		}
+	}
+	return l.vals[i]
+}
+
+// dat: gán phần tử thứ i (0 <= i < dai).
+func (l *List) dat(i int, v Value) {
+	if p := l.phu; p != nil {
+		switch p.loai {
+		case lkNguyen:
+			if x, ok := v.(int64); ok {
+				p.so[i] = x
+				return
+			}
+			l.chung()
+		case lkThuc:
+			if x, ok := v.(float64); ok {
+				p.thuc[i] = x
+				return
+			}
+			l.chung()
+		}
+	}
+	l.vals[i] = v
+}
+
+// tangCho: cấp thêm chỗ khi đầy. Danh sách từ 256 phần tử hết chỗ thì cấp thêm một nửa
+// (append của Go chỉ tăng khoảng 1,25 lần với danh sách lớn nên phải chép lại nhiều lần;
+// tăng gấp đôi thì chép ít nhất nhưng đo thấy bộ dọn bộ nhớ phải quét các vùng lớn hơn;
+// 1,5 lần nhanh nhất ở cả bài chuỗi lẫn bài danh sách).
+func tangCho[T any](s []T) []T {
+	if n := len(s); n == cap(s) && n >= 256 {
+		return choRong(s, n+n/2)
+	}
+	return s
+}
+
+// choRong: bản chép của s với sức chứa co (co >= len(s)).
+func choRong[T any](s []T, co int) []T {
+	n := make([]T, len(s), co)
+	chepDan(n, s)
+	return n
+}
+
+// banChep: bản chép của s (nil nếu s nil).
+func banChep[T any](s []T) []T {
+	if s == nil {
+		return nil
+	}
+	return choRong(s, len(s))
+}
+
+// chepDan: copy(dst, src) từng đoạn 256 KB. Chép một lần cả vùng lớn (vài MB, vùng nhớ
+// mới cấp phải chờ hệ điều hành cấp trang) thì bộ dọn bộ nhớ không dừng được goroutine
+// giữa chừng và cứ gửi tín hiệu đòi dừng, đo thấy chậm đi tới hàng chục mili giây.
+func chepDan[T any](dst, src []T) {
+	var z T
+	buoc := max(1, (256<<10)/max(1, int(unsafe.Sizeof(z))))
+	for i := 0; i < len(src) && i < len(dst); i += buoc {
+		copy(dst[i:], src[i:min(i+buoc, len(src))])
+	}
+}
+
+// them: thêm v vào cuối danh sách. Danh sách rỗng nhận số đầu tiên thì bắt đầu lưu thẳng số.
+func (l *List) them(v Value) {
+	if p := l.phu; p != nil {
+		switch p.loai {
+		case lkNguyen:
+			if x, ok := v.(int64); ok {
+				p.so = append(tangCho(p.so), x)
+				return
+			}
+			l.chung()
+		case lkThuc:
+			if x, ok := v.(float64); ok {
+				p.thuc = append(tangCho(p.thuc), x)
+				return
+			}
+			l.chung()
+		}
+	}
+	if len(l.vals) == 0 {
+		switch x := v.(type) {
+		case int64:
+			l.batDauGon(lkNguyen)
+			l.phu.so = append(l.phu.so[:0], x)
+			return
+		case float64:
+			l.batDauGon(lkThuc)
+			l.phu.thuc = append(l.phu.thuc[:0], x)
+			return
+		}
+	}
+	l.vals = append(tangCho(l.vals), v)
+}
+
+func (l *List) batDauGon(loai uint8) {
+	if l.phu == nil {
+		l.phu = &listPhu{}
+	}
+	l.vals = nil
+	l.phu.loai = loai
+}
+
+// danhSachTu: danh sách gồm các phần tử items (lấy luôn items). Toàn số nguyên (hoặc toàn
+// số thực) thì lưu thẳng số.
+func danhSachTu(items []Value) *List {
+	if len(items) == 0 {
+		return &List{vals: items}
+	}
+	switch items[0].(type) {
+	case int64:
+		so := make([]int64, len(items))
+		for i, v := range items {
+			x, ok := v.(int64)
+			if !ok {
+				return &List{vals: items}
+			}
+			so[i] = x
+		}
+		return danhSachSo(so)
+	case float64:
+		thuc := make([]float64, len(items))
+		for i, v := range items {
+			x, ok := v.(float64)
+			if !ok {
+				return &List{vals: items}
+			}
+			thuc[i] = x
+		}
+		return &List{phu: &listPhu{loai: lkThuc, thuc: thuc}}
+	}
+	return &List{vals: items}
+}
+
+// danhSachSo: danh sách lưu thẳng các số nguyên (không chép).
+func danhSachSo(so []int64) *List { return &List{phu: &listPhu{loai: lkNguyen, so: so}} }
 
 type Func struct {
 	name   string
@@ -601,7 +835,7 @@ func (it *Interp) toStrS(v Value, seen []Value) string {
 		seen = append(seen, x)
 		var sb strings.Builder
 		sb.WriteByte('[')
-		for i, e := range x.items {
+		for i, e := range x.ds() {
 			if i > 0 {
 				sb.WriteString(", ")
 			}
@@ -717,7 +951,7 @@ func equalsS(a, b Value, seen []cmpPair) bool {
 		return false
 	case *List:
 		y, ok := b.(*List)
-		if !ok || len(x.items) != len(y.items) {
+		if !ok || x.dai() != y.dai() {
 			return false
 		}
 		if x == y {
@@ -733,8 +967,8 @@ func equalsS(a, b Value, seen []cmpPair) bool {
 			return false
 		}
 		seen = append(seen, p)
-		for i := range x.items {
-			if !equalsS(x.items[i], y.items[i], seen) {
+		for i, n := 0, x.dai(); i < n; i++ {
+			if !equalsS(x.lay(i, nil), y.lay(i, nil), seen) {
 				return false
 			}
 		}
@@ -872,13 +1106,13 @@ func compareValuesD(a, b Value, depth int) (int, bool) {
 		if !ok {
 			return 0, false
 		}
-		for i := 0; i < len(x.items) && i < len(y.items); i++ {
-			if equals(x.items[i], y.items[i]) {
+		for i := 0; i < len(x.ds()) && i < len(y.ds()); i++ {
+			if equals(x.ds()[i], y.ds()[i]) {
 				continue
 			}
-			return compareValuesD(x.items[i], y.items[i], depth+1)
+			return compareValuesD(x.ds()[i], y.ds()[i], depth+1)
 		}
-		return cmpInt(len(x.items), len(y.items)), true
+		return cmpInt(len(x.ds()), len(y.ds())), true
 	}
 	return 0, false
 }
@@ -905,7 +1139,7 @@ func truthy(v Value) bool {
 	case string:
 		return len(x) > 0
 	case *List:
-		return len(x.items) > 0
+		return len(x.ds()) > 0
 	case *Dict:
 		return x.size() > 0
 	}

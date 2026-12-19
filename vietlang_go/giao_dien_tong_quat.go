@@ -450,16 +450,16 @@ func ganKieuPhanTu(v Value, k *Kieu) {
 	}
 	if l, ok := v.(*List); ok {
 		if len(d.con[0].alts) == 1 && d.con[0].alts[0].ten == "bất_kỳ" {
-			l.kieu = nil
+			l.datKieu(nil)
 			return
 		}
-		l.kieu = d.con[0]
+		l.datKieu(d.con[0])
 	}
 }
 
 func (it *Interp) kiemPhanTu(l *List, x Value) {
-	if l.kieu != nil && !khop(x, l.kieu) {
-		it.bfail("Danh sách này chỉ chứa phần tử kiểu %s (khai báo danh_sách[%s]), không thêm được %s", l.kieu, l.kieu, it.moTa(x))
+	if k := l.kieuPT(); k != nil && !khop(x, k) {
+		it.bfail("Danh sách này chỉ chứa phần tử kiểu %s (khai báo danh_sách[%s]), không thêm được %s", k, k, it.moTa(x))
 	}
 }
 

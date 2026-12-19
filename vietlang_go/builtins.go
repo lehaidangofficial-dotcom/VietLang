@@ -215,7 +215,7 @@ func installBuiltins(it *Interp) {
 	reg("độ_dài", 1, 1, func(it *Interp, a []Value) Value {
 		switch x := a[0].(type) {
 		case *List:
-			return int64(len(x.items))
+			return int64(x.dai())
 		case string:
 			return int64(runeLen(x))
 		case *Dict:
@@ -228,7 +228,7 @@ func installBuiltins(it *Interp) {
 	})
 	reg("thêm", 2, 2, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "thêm")
-		if l.kieu != nil {
+		if l.phu != nil && l.phu.kieu != nil {
 			it.kiemPhanTu(l, a[1])
 		}
 		l.them(a[1])
@@ -236,11 +236,11 @@ func installBuiltins(it *Interp) {
 	})
 	reg("chèn", 3, 3, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "chèn")
-		if l.kieu != nil {
+		if l.phu != nil && l.phu.kieu != nil {
 			it.kiemPhanTu(l, a[2])
 		}
 		i := it.needInt(a[1], "chèn")
-		n := len(l.items)
+		n := len(l.ds())
 		if i < 0 {
 			i += n
 			if i < 0 {
@@ -250,21 +250,21 @@ func installBuiltins(it *Interp) {
 		if i > n {
 			i = n
 		}
-		l.items = append(l.items, nil)
-		copy(l.items[i+1:], l.items[i:])
-		l.items[i] = a[2]
+		l.vals = append(l.ds(), nil)
+		copy(l.ds()[i+1:], l.ds()[i:])
+		l.ds()[i] = a[2]
 		return nil
 	})
 	reg("lấy_ra", 1, 2, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "lấy_ra")
-		if len(l.items) == 0 {
+		if len(l.ds()) == 0 {
 			it.bfail("Không thể lấy phần tử từ danh sách rỗng")
 		}
 		i := -1
 		if len(a) > 1 {
 			i = it.needInt(a[1], "lấy_ra")
 		}
-		n := len(l.items)
+		n := len(l.ds())
 		j := i
 		if j < 0 {
 			j += n
@@ -272,8 +272,8 @@ func installBuiltins(it *Interp) {
 		if j < 0 || j >= n {
 			it.bfail("Chỉ số %s nằm ngoài phạm vi", it.toStr(a[len(a)-1]))
 		}
-		v := l.items[j]
-		l.items = append(l.items[:j], l.items[j+1:]...)
+		v := l.ds()[j]
+		l.vals = append(l.ds()[:j], l.ds()[j+1:]...)
 		return v
 	})
 	reg("xóa_khóa", 2, 2, func(it *Interp, a []Value) Value {
@@ -289,12 +289,22 @@ func installBuiltins(it *Interp) {
 	reg("đảo", 1, 1, func(it *Interp, a []Value) Value {
 		switch x := a[0].(type) {
 		case *List:
-			n := len(x.items)
+			switch x.loai() {
+			case lkNguyen:
+				so := banChep(x.phu.so)
+				slices.Reverse(so)
+				return danhSachSo(so)
+			case lkThuc:
+				thuc := banChep(x.phu.thuc)
+				slices.Reverse(thuc)
+				return &List{phu: &listPhu{loai: lkThuc, thuc: thuc}}
+			}
+			n := len(x.ds())
 			out := make([]Value, n)
-			for i, v := range x.items {
+			for i, v := range x.ds() {
 				out[n-1-i] = v
 			}
-			return &List{items: out}
+			return &List{vals: out}
 		case string:
 			rs := []rune(x)
 			for i, j := 0, len(rs)-1; i < j; i, j = i+1, j-1 {
@@ -308,16 +318,24 @@ func installBuiltins(it *Interp) {
 	reg("sắp_xếp", 1, 2, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "sắp_xếp")
 		desc := len(a) > 1 && truthy(a[1])
-		out := append([]Value(nil), l.items...)
+		if l.loai() == lkNguyen {
+			// danh sách lưu thẳng số nguyên: sắp xếp thẳng dãy số
+			so := sapXepSo(l.phu.so)
+			if desc {
+				slices.Reverse(so)
+			}
+			return danhSachSo(so)
+		}
+		out := append([]Value(nil), l.ds()...)
 		if sortUniform(out, desc) {
-			return &List{items: out}
+			return &List{vals: out}
 		}
 		bad := false
 		slices.SortStableFunc(out, func(x, y Value) int { return cmpForSort(x, y, desc, &bad) })
 		if bad {
 			it.bfail("Không thể sắp xếp danh sách có nhiều loại giá trị khác nhau")
 		}
-		return &List{items: out}
+		return &List{vals: out}
 	})
 	reg("dải", 1, 3, func(it *Interp, a []Value) Value {
 		lo, hi, step := 0, 0, 1
@@ -346,20 +364,45 @@ func installBuiltins(it *Interp) {
 		if count > 10000000 {
 			it.bfail("Dải quá lớn")
 		}
-		out := make([]Value, count)
+		out := make([]int64, count)
 		for i := 0; i < count; i++ {
 			out[i] = int64(lo + i*step)
 		}
-		return &List{items: out}
+		return danhSachSo(out)
 	})
 	reg("tổng", 1, 1, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "tổng")
-		for _, x := range l.items {
+		switch l.loai() {
+		case lkNguyen:
+			// cộng thẳng dãy số; tràn số 64 bit thì cộng lại theo cách thường (ra số nguyên lớn)
+			var t int64
+			tran := false
+			for _, x := range l.phu.so {
+				s := t + x
+				if (s > t) != (x > 0) {
+					tran = true
+					break
+				}
+				t = s
+			}
+			if !tran {
+				return t
+			}
+		case lkThuc:
+			if len(l.phu.thuc) > 0 {
+				t := 0.0
+				for _, x := range l.phu.thuc {
+					t += x
+				}
+				return t
+			}
+		}
+		for _, x := range l.ds() {
 			it.needNum(x, "tổng")
 		}
 		var acc Value = int64(0)
 		line := it.callLine
-		for _, x := range l.items {
+		for _, x := range l.ds() {
 			acc = it.numOp(opAdd, acc, x, line)
 		}
 		return acc
@@ -369,7 +412,17 @@ func installBuiltins(it *Interp) {
 			items := a
 			if len(a) == 1 {
 				if l, ok := a[0].(*List); ok {
-					items = l.items
+					if l.loai() == lkNguyen && len(l.phu.so) > 0 {
+						// danh sách lưu thẳng số nguyên: so thẳng
+						best := l.phu.so[0]
+						for _, x := range l.phu.so[1:] {
+							if (wantMax && x > best) || (!wantMax && x < best) {
+								best = x
+							}
+						}
+						return best
+					}
+					items = l.ds()
 				}
 			}
 			if len(items) == 0 {
@@ -399,14 +452,14 @@ func installBuiltins(it *Interp) {
 		if !ok {
 			it.bfail("'khóa' cần một từ điển, nhưng gặp %s", loai(a[0]))
 		}
-		return &List{items: append([]Value(nil), d.keys...)}
+		return &List{vals: append([]Value(nil), d.keys...)}
 	})
 	reg("giá_trị", 1, 1, func(it *Interp, a []Value) Value {
 		d, ok := a[0].(*Dict)
 		if !ok {
 			it.bfail("'giá_trị' cần một từ điển, nhưng gặp %s", loai(a[0]))
 		}
-		return &List{items: append([]Value(nil), d.vals...)}
+		return &List{vals: append([]Value(nil), d.vals...)}
 	})
 	reg("chứa", 2, 2, func(it *Interp, a []Value) Value {
 		switch x := a[0].(type) {
@@ -414,8 +467,13 @@ func installBuiltins(it *Interp) {
 			y := it.needStr(a[1], "chứa")
 			return strings.Contains(x, y)
 		case *List:
-			for _, v := range x.items {
-				if equals(a[1], v) {
+			if x.loai() == lkNguyen {
+				if y, ok := a[1].(int64); ok {
+					return slices.Contains(x.phu.so, y)
+				}
+			}
+			for i, n := 0, x.dai(); i < n; i++ {
+				if equals(a[1], x.lay(i, nil)) {
 					return true
 				}
 			}
@@ -437,7 +495,7 @@ func installBuiltins(it *Interp) {
 			}
 			return int64(runeLen(x[:i]))
 		case *List:
-			for i, v := range x.items {
+			for i, v := range x.ds() {
 				if equals(a[1], v) {
 					return int64(i)
 				}
@@ -450,8 +508,8 @@ func installBuiltins(it *Interp) {
 	reg("cắt", 1, 3, func(it *Interp, a []Value) Value {
 		switch x := a[0].(type) {
 		case *List:
-			lo, hi := sliceBounds(len(x.items), optInt(it, a, 1, "cắt"), optInt(it, a, 2, "cắt"))
-			return &List{items: append([]Value(nil), x.items[lo:hi]...)}
+			lo, hi := sliceBounds(len(x.ds()), optInt(it, a, 1, "cắt"), optInt(it, a, 2, "cắt"))
+			return &List{vals: append([]Value(nil), x.ds()[lo:hi]...)}
 		case string:
 			rs := []rune(x)
 			lo, hi := sliceBounds(len(rs), optInt(it, a, 1, "cắt"), optInt(it, a, 2, "cắt"))
@@ -487,7 +545,7 @@ func installBuiltins(it *Interp) {
 		for i, p := range parts {
 			out[i] = p
 		}
-		return &List{items: out}
+		return &List{vals: out}
 	})
 	reg("nối", 1, 2, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "nối")
@@ -495,8 +553,8 @@ func installBuiltins(it *Interp) {
 		if len(a) > 1 {
 			sep = it.needStr(a[1], "nối")
 		}
-		parts := make([]string, len(l.items))
-		for i, x := range l.items {
+		parts := make([]string, len(l.ds()))
+		for i, x := range l.ds() {
 			parts[i] = it.toStr(x)
 		}
 		return strings.Join(parts, sep)
@@ -644,8 +702,8 @@ func installBuiltins(it *Interp) {
 	reg("chọn_ngẫu_nhiên", 1, 1, func(it *Interp, a []Value) Value {
 		switch x := a[0].(type) {
 		case *List:
-			if len(x.items) > 0 {
-				return x.items[rand.Intn(len(x.items))]
+			if len(x.ds()) > 0 {
+				return x.ds()[rand.Intn(len(x.ds()))]
 			}
 		case string:
 			if x != "" {
@@ -702,7 +760,7 @@ func installBuiltins(it *Interp) {
 		for i, s := range it.argv {
 			out[i] = s
 		}
-		return &List{items: out}
+		return &List{vals: out}
 	})
 
 	// --- bậc cao ---
@@ -710,31 +768,31 @@ func installBuiltins(it *Interp) {
 		l := it.needList(a[0], "ánh_xạ")
 		it.needFunc(a[1], "ánh_xạ")
 		line := it.callLine
-		src := append([]Value(nil), l.items...)
+		src := append([]Value(nil), l.ds()...)
 		out := make([]Value, len(src))
 		for i, x := range src {
 			out[i] = it.call(a[1], []Value{x}, line)
 		}
-		return &List{items: out}
+		return &List{vals: out}
 	})
 	reg("lọc", 2, 2, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "lọc")
 		it.needFunc(a[1], "lọc")
 		line := it.callLine
-		src := append([]Value(nil), l.items...)
+		src := append([]Value(nil), l.ds()...)
 		var out []Value
 		for _, x := range src {
 			if truthy(it.call(a[1], []Value{x}, line)) {
 				out = append(out, x)
 			}
 		}
-		return &List{items: out}
+		return &List{vals: out}
 	})
 	reg("rút_gọn", 3, 3, func(it *Interp, a []Value) Value {
 		l := it.needList(a[0], "rút_gọn")
 		it.needFunc(a[1], "rút_gọn")
 		line := it.callLine
-		src := append([]Value(nil), l.items...)
+		src := append([]Value(nil), l.ds()...)
 		acc := a[2]
 		for _, x := range src {
 			acc = it.call(a[1], []Value{acc, x}, line)
@@ -746,7 +804,7 @@ func installBuiltins(it *Interp) {
 		it.needFunc(a[1], "sắp_xếp_theo")
 		desc := len(a) > 2 && truthy(a[2])
 		line := it.callLine
-		src := append([]Value(nil), l.items...)
+		src := append([]Value(nil), l.ds()...)
 		type kv struct{ k, v Value }
 		pairs := make([]kv, len(src))
 		for i, x := range src {
@@ -761,7 +819,7 @@ func installBuiltins(it *Interp) {
 		for i, p := range pairs {
 			out[i] = p.v
 		}
-		return &List{items: out}
+		return &List{vals: out}
 	})
 
 	// --- file ---
@@ -817,7 +875,7 @@ func installBuiltins(it *Interp) {
 		for i, n := range names {
 			out[i] = n
 		}
-		return &List{items: out}
+		return &List{vals: out}
 	})
 
 	// --- JSON, định dạng, v.v. ---
@@ -882,7 +940,7 @@ func installBuiltins(it *Interp) {
 			return int64(strings.Count(x, y))
 		case *List:
 			n := 0
-			for _, v := range x.items {
+			for _, v := range x.ds() {
 				if equals(a[1], v) {
 					n++
 				}

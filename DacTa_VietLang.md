@@ -899,6 +899,13 @@ ghi_wav("giong_hat_to.wav", d, "nguyên24")
 
 Đọc, ghi file nhanh ngang Rust; hàm xử lý mẫu chậm hơn Rust 2 đến 4 lần (Rust dùng lệnh SIMD xử lý nhiều mẫu một lúc) và nhanh hơn chạy bằng bộ thông dịch 40 đến 50 lần.
 
+### 13.18 Danh sách số lưu thẳng số, vòng lặp dịch riêng (mới, giai đoạn 13)
+
+- Danh sách chỉ gồm số nguyên 64 bit (hoặc chỉ gồm số thực) lưu thẳng dãy số. Danh sách tạo bằng `[1, 2, 3]`, `dải(...)`, hoặc danh sách rỗng được `thêm` số đầu tiên đều lưu theo cách này. Gán, thêm phần tử khác loại (chuỗi, số thực vào danh sách số nguyên, số nguyên lớn...) thì danh sách tự chuyển sang cách lưu chung. Chương trình không thấy khác gì: in ra, so sánh, lỗi, thông báo y như trước.
+- Mã máy đọc, ghi phần tử và `thêm(ds, x)` thẳng vào dãy số (`x` cùng loại số với danh sách). Hết chỗ thì bộ thông dịch cấp thêm chỗ một lần rồi chạy lại.
+- Vòng lặp `lặp v từ a đến b` có từ 64 lần lặp trở lên được dịch riêng ra mã máy nếu thân vòng lặp chỉ có những câu lệnh mã máy làm được, kể cả khi cả hàm không dịch được. Chạy xong, các biến vòng lặp đã gán được ghi lại vào chương trình; gặp trường hợp hiếm (tràn số, chỉ số ngoài phạm vi, phần tử khác loại...) thì mảng, danh sách được trả về như cũ và bộ thông dịch chạy lại cả vòng lặp. Vòng lặp có `trả về` thì không dịch riêng.
+- `sắp_xếp` danh sách số nguyên dùng sắp xếp theo cơ số; `dải`, `đảo`, `tổng`, `lớn_nhất`, `nhỏ_nhất`, `chứa` và phép so sánh `==` làm thẳng trên dãy số.
+
 ## 14. Những thứ VietLang **chưa** có
 
 Khối lệnh không dùng `{}`. `++` / `--` chỉ dùng làm câu lệnh riêng, không dùng bên trong biểu thức (`a = b++` là lỗi).

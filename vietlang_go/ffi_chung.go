@@ -382,7 +382,7 @@ func (v *CStructVal) datTruong(it *Interp, f *cfield, val Value, line int) {
 func (it *Interp) danhSachGiaTri(v Value, line int) []Value {
 	switch x := v.(type) {
 	case *List:
-		return x.items
+		return x.ds()
 	case extIndexable:
 		out := make([]Value, x.extLen())
 		for i := range out {
@@ -1003,8 +1003,8 @@ func (it *Interp) dsKieuC(v Value, ten string) []*ctype {
 	if !ok {
 		it.bfail("'%s' cần danh sách kiểu tham số, ví dụ [\"thực\", \"con_trỏ\"], nhưng gặp %s", ten, loai(v))
 	}
-	out := make([]*ctype, len(l.items))
-	for i, x := range l.items {
+	out := make([]*ctype, len(l.ds()))
+	for i, x := range l.ds() {
 		out[i] = it.ctypeOf(x, ten, false)
 	}
 	return out
@@ -1055,12 +1055,12 @@ func installFFI(it *Interp, reg regFn) {
 	reg("cấu_trúc_c", 2, 2, func(it *Interp, a []Value) Value {
 		ten := it.needStr(a[0], "cấu_trúc_c")
 		l, ok := a[1].(*List)
-		if !ok || len(l.items) == 0 {
+		if !ok || len(l.ds()) == 0 {
 			it.bfail("'cấu_trúc_c' cần danh sách trường, ví dụ [\"x: nguyên32\", \"y: nguyên32\"]")
 		}
 		s := &CStruct{ten: ten, byName: map[string]int{}, align: 1}
 		var off uintptr
-		for _, x := range l.items {
+		for _, x := range l.ds() {
 			var tenT string
 			var kieu Value
 			switch f := x.(type) {
@@ -1071,10 +1071,10 @@ func installFFI(it *Interp, reg regFn) {
 				}
 				tenT, kieu = strings.TrimSpace(f[:i]), strings.TrimSpace(f[i+1:])
 			case *List:
-				if len(f.items) != 2 {
+				if len(f.ds()) != 2 {
 					it.bfail("'cấu_trúc_c': trường dạng danh sách phải là [tên, kiểu]")
 				}
-				tenT, kieu = it.needStr(f.items[0], "cấu_trúc_c"), f.items[1]
+				tenT, kieu = it.needStr(f.ds()[0], "cấu_trúc_c"), f.ds()[1]
 			default:
 				it.bfail("'cấu_trúc_c': trường phải là chuỗi \"tên: kiểu\", nhưng gặp %s", loai(x))
 			}

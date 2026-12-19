@@ -292,6 +292,7 @@ type jitSinh struct {
 	hong     bool
 	nhatKy   bool // ghi nhật ký trước khi ghi phần tử mảng
 	boDay    int  // nhãn: nhật ký đầy
+	boTang   int  // nhãn: danh sách hết chỗ để thêm phần tử (giai đoạn 13)
 }
 
 // xemDungO: kiểm tra cờ dừng ở vòng lặp dòng 'dong'; bị dừng thì ghi lại hàm và dòng
@@ -437,6 +438,7 @@ func jitDich(u *jitDonVi, nhatKy bool) *jitMa {
 	a := g.a
 	g.bo = a.nhanMoi()
 	g.boDay = a.nhanMoi()
+	g.boTang = a.nhanMoi()
 	for range u.hams {
 		g.hamNhan = append(g.hamNhan, a.nhanMoi())
 	}
@@ -477,6 +479,10 @@ func jitDich(u *jitDonVi, nhatKy bool) *jitMa {
 	a.jmp(xongNhan)
 	a.dat(g.boDay)
 	a.movImm(rAX, jitTTNhatKyDay)
+	a.luu(r15, ctxTT, rAX)
+	a.jmp(xongNhan)
+	a.dat(g.boTang)
+	a.movImm(rAX, jitTTHetCho)
 	a.luu(r15, ctxTT, rAX)
 	a.jmp(xongNhan)
 
@@ -541,7 +547,21 @@ func (g *jitSinh) ham(i int, h *jitHam) {
 	a.jcc(ccB, g.bo)
 	a.xemDung()
 	a.jcc(ccNE, g.bo)
+	if h.vong {
+		// cờ "đã gán" bắt đầu bằng 0
+		for _, t := range h.coTen {
+			a.movImm(rAX, 0)
+			g.luuO(g.oSo(t), rAX)
+		}
+	}
 	g.khoi(h.body)
+	if h.vong {
+		// vòng lặp dịch riêng chạy xong: để giá trị các biến vào ctx cho bộ thông dịch
+		for j, o := range h.ra {
+			g.napO(rAX, o)
+			a.luu(r15, int32(ctxRa+8*j), rAX)
+		}
+	}
 	if h.ret == jkRong {
 		a.movImm(rAX, 0)
 	} else {
@@ -619,6 +639,7 @@ func (g *jitSinh) cau(s Stmt) {
 	switch x := s.(type) {
 	case *Let:
 		g.ganBien(g.oSo(x.name), x.val)
+		g.danhDau(x.name)
 	case *Assign:
 		if ix, ok := x.target.(*Index); ok {
 			g.ganPhanTu(x, ix)
@@ -664,6 +685,14 @@ func (g *jitSinh) cau(s Stmt) {
 		a.jmp(g.lap[len(g.lap)-1][1])
 	default:
 		g.hong = true
+	}
+}
+
+// danhDau: vòng lặp dịch riêng: biến 'ten' vừa được gán thì đặt cờ "đã gán" của nó.
+func (g *jitSinh) danhDau(ten string) {
+	if t, ok := g.h.coTen[ten]; ok {
+		g.a.movImm(rCX, 1)
+		g.luuO(g.oSo(t), rCX)
 	}
 }
 
@@ -748,6 +777,7 @@ func (g *jitSinh) lapTuDen(x *For) {
 	a.dat(than)
 	g.xemDungO(x.line)
 	g.luuO(g.oSo(x.v), rAX)
+	g.danhDau(x.v)
 	g.lap = append(g.lap, [2]int{het, tiep})
 	g.khoi(x.body)
 	g.lap = g.lap[:len(g.lap)-1]
@@ -1273,7 +1303,27 @@ func jitMangDL(k jk) (int32, int) {
 	return int32(unsafe.Offsetof(m.f64)), 8
 }
 
-var jitDSDL = int32(unsafe.Offsetof(List{}.items))
+var jitDSDL = int32(unsafe.Offsetof(List{}.vals))
+
+// Giai đoạn 13: danh sách lưu thẳng số. jitDSPhu: độ lệch của con trỏ phu trong List;
+// jitGonDL: độ lệch của dãy số (so / thuc) trong listPhu.
+var jitDSPhu = int32(unsafe.Offsetof(List{}.phu))
+
+func jitGonDL(k jk) int32 {
+	if k == jkGonThuc {
+		return int32(unsafe.Offsetof(listPhu{}.thuc))
+	}
+	return int32(unsafe.Offsetof(listPhu{}.so))
+}
+
+// coPhanTu: cỡ (byte) một phần tử mảng_số / danh sách lưu thẳng số.
+func coPhanTu(k jk) int {
+	if laGon(k) {
+		return 8
+	}
+	_, co := jitMangDL(k)
+	return co
+}
 
 // diaChi: rax = chỉ số, rdx = con trỏ tới mảng / danh sách kiểu k. Kiểm tra chỉ số như
 // bộ thông dịch (âm thì cộng độ dài, ngoài phạm vi thì chạy lại để báo lỗi), rồi để
@@ -1283,6 +1333,10 @@ func (g *jitSinh) diaChi(k jk) {
 	off, co := jitDSDL, 16
 	if laMang(k) {
 		off, co = jitMangDL(k)
+	}
+	if laGon(k) {
+		a.nap(rDX, rDX, jitDSPhu)
+		off, co = jitGonDL(k), 8
 	}
 	duong := a.nhanMoi()
 	a.nap(rCX, rDX, off+8) // độ dài
@@ -1316,7 +1370,7 @@ func (g *jitSinh) docPhanTu(x *Index) {
 		a.quaRDX(rAX, 0x48, 0x0F, 0xBF) // movsx rax, word [rdx]
 	case jkMang32:
 		a.quaRDX(rAX, 0x48, 0x63) // movsxd rax, dword [rdx]
-	case jkMang64, jkMangT64:
+	case jkMang64, jkMangT64, jkGonNguyen, jkGonThuc:
 		a.quaRDX(rAX, 0x48, 0x8B) // mov rax, [rdx]
 	case jkMangT32:
 		a.quaRDX(0, 0xF3, 0x0F, 0x10) // movss xmm0, [rdx]
@@ -1342,7 +1396,7 @@ func (g *jitSinh) docPhanTu(x *Index) {
 func (g *jitSinh) ganPhanTu(x *Assign, ix *Index) {
 	a := g.a
 	k, kv := g.k(ix.obj), g.k(x.val)
-	if !laMang(k) {
+	if !laMang(k) && !(laGon(k) && kv == kieuPhanTu(k)) {
 		g.hong = true
 		return
 	}
@@ -1375,6 +1429,8 @@ func (g *jitSinh) ganPhanTu(x *Assign, ix *Index) {
 			a.by(0xF2, 0x0F, 0x5A, 0xC0) // cvtsd2ss xmm0, xmm0
 		}
 		a.by(0x66, 0x0F, 0x7E, 0xC0) // movd eax, xmm0
+	case jkGonNguyen, jkGonThuc:
+		// đã cùng loại với phần tử (xem jitPT.ganPhanTu)
 	default:
 		if kv == jkThuc {
 			// cắt phần lẻ; NaN, vô cực, quá lớn: để bộ thông dịch lo
@@ -1385,7 +1441,7 @@ func (g *jitSinh) ganPhanTu(x *Assign, ix *Index) {
 			a.jcc(ccE, g.bo)
 		}
 	}
-	_, co := jitMangDL(k)
+	co := coPhanTu(k)
 	if g.nhatKy {
 		// nhật ký: [địa chỉ, giá trị cũ]
 		a.nap(rCX, r15, ctxNK)
@@ -1433,7 +1489,34 @@ func (g *jitSinh) coSan(c *Call, loai int) {
 		if laMang(k) {
 			off, _ = jitMangDL(k)
 		}
+		if laGon(k) {
+			a.nap(rAX, rAX, jitDSPhu)
+			off = jitGonDL(k)
+		}
 		a.nap(rAX, rAX, off+8)
+	case jdThem:
+		// thêm(ds, x): còn chỗ thì ghi x vào cuối dãy số và tăng độ dài; hết chỗ thì
+		// thoát ra để bộ thông dịch cấp thêm chỗ rồi chạy lại từ đầu
+		if !laGon(k) {
+			g.hong = true
+			return
+		}
+		off := jitGonDL(k)
+		g.bt(c.args[1])
+		g.day()
+		g.bt(arg)
+		a.rr(0x89, rDX, rAX)
+		g.rut(rAX)
+		a.nap(rDX, rDX, jitDSPhu)
+		a.nap(rCX, rDX, off+8) // độ dài
+		a.by(rexW(rCX, rDX), 0x3B)
+		a.mem(rCX, rDX, off+16) // cmp rcx, [rdx+off+16] (sức chứa)
+		a.jcc(ccAE, g.boTang)
+		a.by(0x48, 0x83, 0x82) // add qword [rdx+off+8], 1
+		a.u32(uint32(off + 8))
+		a.by(1)
+		a.nap(rDX, rDX, off)
+		a.by(0x48, 0x89, 0x04, 0xCA) // mov [rdx+rcx*8], rax
 	case jdCan:
 		g.btX(arg)
 		a.xorpd(1, 1)

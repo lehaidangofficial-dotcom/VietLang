@@ -276,9 +276,9 @@ func (it *Interp) toColor(v Value, name string) int32 {
 			}
 		}
 	case *List:
-		if len(x.items) == 3 {
+		if len(x.ds()) == 3 {
 			c := [3]int{}
-			for i, e := range x.items {
+			for i, e := range x.ds() {
 				c[i] = it.needInt(e, name)
 			}
 			return rgb(c[0], c[1], c[2])
